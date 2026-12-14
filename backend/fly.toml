@@ -1,0 +1,44 @@
+app = "tail-brief-api"
+primary_region = "sjc"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "8080"
+  COINGECKO_BASE_URL = "https://pro-api.coingecko.com/api/v3"
+  DATA_DIR = "/data"
+  POLL_INTERVAL_MS = "30000"
+  ALERT_COOLDOWN_MS = "900000"
+  WALLET_REFRESH_INTERVAL_MS = "180000"
+  WALLET_ACTIVITY_COOLDOWN_MS = "600000"
+  WALLET_LARGE_TRADE_USD = "1000"
+  WALLET_CONCENTRATION_PCT = "60"
+  DAILY_SUMMARY_HOUR_UTC = "9"
+  DAILY_SUMMARY_INTERVAL_MS = "86400000"
+  WIDGET_MAX_STALE_MS = "180000"
+  LOG_LEVEL = "info"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 1
+  processes = ["app"]
+
+  [[http_service.checks]]
+    interval = "15s"
+    timeout = "3s"
+    grace_period = "10s"
+    method = "GET"
+    path = "/health"
+
+[[mounts]]
+  source = "briefing_data"
+  destination = "/data"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory = "512mb"
