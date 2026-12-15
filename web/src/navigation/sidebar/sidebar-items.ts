@@ -39,7 +39,7 @@ export const workspaceNav: WorkspaceItem[] = [
   {
     id: "chat",
     title: "CoinDayTime",
-    url: "/dashboard/chat",
+    url: "/",
     icon: Sparkle,
   },
   {

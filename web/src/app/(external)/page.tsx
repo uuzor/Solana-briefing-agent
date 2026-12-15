@@ -1,6 +1,0 @@
-import { redirect } from "next/navigation";
-
-export default function Home() {
-  redirect("/dashboard/chat");
-  return <>Coming Soon</>;
-}

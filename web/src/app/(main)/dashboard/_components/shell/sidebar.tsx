@@ -518,7 +518,7 @@ function LaunchCard() {
           Session analytics, saved strategies, and cited cards.
         </p>
         <Link
-          href="/dashboard/chat"
+          href="/"
           className={cn(
             "mt-2.5 flex h-8 w-full items-center justify-center gap-1.5 rounded-[8px] bg-foreground font-medium text-[12.5px] text-background transition-[opacity,scale] duration-150 hover:opacity-90 active:scale-[0.97] motion-reduce:transition-none",
             focusRing,
