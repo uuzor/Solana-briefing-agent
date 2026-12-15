@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
-import type { JsonStore } from '../store/jsonStore';
+import type { Store } from '../store/store';
 
 export function extractApiKey(req: Request): string | undefined {
   const auth = req.header('authorization');
@@ -9,29 +9,33 @@ export function extractApiKey(req: Request): string | undefined {
   return req.header('x-api-key') ?? undefined;
 }
 
-export function requireUser(store: JsonStore) {
-  return (req: Request, res: Response, next: NextFunction): void => {
-    const key = extractApiKey(req);
-    if (!key) {
-      res.status(401).json({
-        error: {
-          code: 'missing_api_key',
-          message: 'Provide Authorization: Bearer <apiKey> or x-api-key',
-        },
-      });
-      return;
-    }
+export function requireUser(store: Store) {
+  return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const key = extractApiKey(req);
+      if (!key) {
+        res.status(401).json({
+          error: {
+            code: 'missing_api_key',
+            message: 'Provide Authorization: Bearer <apiKey> or x-api-key',
+          },
+        });
+        return;
+      }
 
-    const user = store.findUserByApiKey(key);
-    if (!user) {
-      res.status(401).json({ error: { code: 'invalid_api_key', message: 'Invalid API key' } });
-      return;
-    }
+      const user = await store.findUserByApiKey(key);
+      if (!user) {
+        res.status(401).json({ error: { code: 'invalid_api_key', message: 'Invalid API key' } });
+        return;
+      }
 
-    req.user = { id: user.id, walletAddress: user.walletAddress, label: user.label };
-    if (Date.now() - Date.parse(user.lastSeenAt) > 60_000) {
-      store.touchUser(user.id);
+      req.user = { id: user.id, walletAddress: user.walletAddress, label: user.label };
+      if (Date.now() - Date.parse(user.lastSeenAt) > 60_000) {
+        await store.touchUser(user.id);
+      }
+      next();
+    } catch (err) {
+      next(err);
     }
-    next();
   };
 }

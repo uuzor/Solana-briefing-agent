@@ -59,6 +59,55 @@ export interface GeckoTokenPriceAttributes {
   token_prices: Record<string, string>;
 }
 
+export interface GeckoMarketCoin {
+  id: string;
+  symbol: string;
+  name: string;
+  current_price?: number | null;
+  market_cap?: number | null;
+  market_cap_rank?: number | null;
+  total_volume?: number | null;
+  price_change_percentage_24h?: number | null;
+  price_change_percentage_24h_in_currency?: number | null;
+  image?: string | null;
+  last_updated?: string;
+  categories?: string[];
+  [key: string]: unknown;
+}
+
+export interface GeckoSearchCoin {
+  id: string;
+  name: string;
+  api_symbol?: string;
+  symbol: string;
+  market_cap_rank?: number | null;
+  thumb?: string | null;
+  large?: string | null;
+  score?: number;
+}
+
+export interface GeckoSearchResponse {
+  coins: GeckoSearchCoin[];
+  exchanges?: Array<Record<string, unknown>>;
+  icos?: Array<Record<string, unknown>>;
+  categories?: Array<Record<string, unknown>>;
+  nfts?: Array<Record<string, unknown>>;
+}
+
+export interface GeckoCoinDetail {
+  id: string;
+  symbol: string;
+  name: string;
+  image?: { thumb?: string; small?: string; large?: string } | null;
+  platforms?: Record<string, string>;
+  market_cap_rank?: number | null;
+  [key: string]: unknown;
+}
+
+export interface GeckoOhlcvAttributes {
+  ohlcv_list: number[][];
+}
+
 export interface GeckoWalletBalance {
   network: string;
   address: string;

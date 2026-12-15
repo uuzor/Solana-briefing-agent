@@ -17,6 +17,17 @@ export const networkQuery = z.object({
   network: z.string().min(1).max(40).default('solana'),
 });
 
+export const searchQuery = z
+  .object({
+    q: z.string().trim().min(1).max(80).optional(),
+    query: z.string().trim().min(1).max(80).optional(),
+    symbol: z.string().trim().min(1).max(40).optional(),
+    limit: z.coerce.number().int().min(1).max(50).default(10),
+  })
+  .refine((v) => Boolean(v.q || v.query || v.symbol), {
+    message: 'Provide q, query, or symbol',
+  });
+
 export const exitQuoteQuery = z
   .object({
     network: z.string().min(1).max(40).default('solana'),
@@ -26,6 +37,14 @@ export const exitQuoteQuery = z
   .refine((v) => v.amount !== undefined || v.amountUsd !== undefined, {
     message: 'Provide amount (token units) or amountUsd',
   });
+
+export const ohlcvQuery = z.object({
+  network: z.string().min(1).max(40).default('solana'),
+  timeframe: z.enum(['day', 'hour', 'minute']).default('hour'),
+  from: z.string().optional(),
+  to: z.string().optional(),
+  limit: z.coerce.number().int().min(1).max(5_000).default(500),
+});
 
 // ---- users ----
 
@@ -89,15 +108,20 @@ export const listAlertsQuery = z.object({
 
 // ---- watchlist ----
 
-export const createWatchlistSchema = z.object({
-  network: z.string().min(1).max(40).default('solana'),
-  address: z.string().min(8).max(100),
-  symbol: z.string().max(40).optional(),
-  name: z.string().max(120).optional(),
-  note: z.string().max(280).optional(),
-  deviceToken: z.string().min(8).max(4096).optional(),
-  alerts: z.array(alertRuleSchema).max(20).optional(),
-});
+export const createWatchlistSchema = z
+  .object({
+    network: z.string().min(1).max(40).default('solana'),
+    address: z.string().min(8).max(100).optional(),
+    coinId: z.string().trim().min(1).max(120).optional(),
+    symbol: z.string().max(40).optional(),
+    name: z.string().max(120).optional(),
+    note: z.string().max(280).optional(),
+    deviceToken: z.string().min(8).max(4096).optional(),
+    alerts: z.array(alertRuleSchema).max(20).optional(),
+  })
+  .refine((v) => Boolean(v.address || v.coinId || v.symbol), {
+    message: 'Provide address, coinId, or symbol',
+  });
 
 export const updateWatchlistSchema = z.object({
   note: z.string().max(280).optional(),

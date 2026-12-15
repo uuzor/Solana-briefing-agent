@@ -17,7 +17,7 @@ export function alertsRouter(ctx: AppContext): Router {
       // and auto-register a new token instead of forcing a separate call.
       let deviceToken = input.deviceToken;
       if (!deviceToken) {
-        const primary = ctx.store.getPrimaryDevice(req.user!.id);
+        const primary = await ctx.store.getPrimaryDevice(req.user!.id);
         if (!primary) {
           throw new AppError(
             400,
@@ -27,11 +27,14 @@ export function alertsRouter(ctx: AppContext): Router {
         }
         deviceToken = primary.token;
       } else {
-        const owner = ctx.store.findDeviceOwner(deviceToken);
+        const owner = await ctx.store.findDeviceOwner(deviceToken);
         if (owner && owner !== req.user!.id) {
           throw new AppError(409, 'deviceToken belongs to another user', 'device_in_use');
         }
-        if (!owner) ctx.store.upsertDevice(req.user!.id, deviceToken, 'unknown');
+        if (!owner) await ctx.store.upsertDevice(req.user!.id, deviceToken, 'unknown');
+      }
+      if (!deviceToken) {
+        throw new AppError(400, 'No device registered', 'no_device');
       }
 
       // Fill symbol/name from CoinGecko so the client does not have to.
@@ -46,7 +49,7 @@ export function alertsRouter(ctx: AppContext): Router {
         }
       }
 
-      const alert = ctx.store.createAlert(req.user!.id, {
+      const alert = await ctx.store.createAlert(req.user!.id, {
         network: input.network,
         address: input.address,
         type: input.type,
@@ -58,7 +61,7 @@ export function alertsRouter(ctx: AppContext): Router {
 
       // Alerting implies watching: keep the user's watchlist in sync.
       if (input.addToWatchlist) {
-        ctx.store.addWatchlistItem(req.user!.id, {
+        await ctx.store.addWatchlistItem(req.user!.id, {
           network: input.network,
           address: input.address,
           symbol,
@@ -72,22 +75,26 @@ export function alertsRouter(ctx: AppContext): Router {
     }
   });
 
-  router.get('/', (req, res, next) => {
+  router.get('/', async (req, res, next) => {
     try {
       const query = listAlertsQuery.parse(req.query);
-      res.json({ alerts: ctx.store.listAlerts(req.user!.id, query) });
+      res.json({ alerts: await ctx.store.listAlerts(req.user!.id, query) });
     } catch (err) {
       next(err);
     }
   });
 
-  router.delete('/:id', (req, res) => {
-    const deleted = ctx.store.deleteAlert(req.user!.id, req.params.id);
-    if (!deleted) {
-      res.status(404).json({ error: { code: 'not_found', message: 'Alert not found' } });
-      return;
+  router.delete('/:id', async (req, res, next) => {
+    try {
+      const deleted = await ctx.store.deleteAlert(req.user!.id, req.params.id);
+      if (!deleted) {
+        res.status(404).json({ error: { code: 'not_found', message: 'Alert not found' } });
+        return;
+      }
+      res.status(204).send();
+    } catch (err) {
+      next(err);
     }
-    res.status(204).send();
   });
 
   return router;

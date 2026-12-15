@@ -15,6 +15,7 @@ import type {
   WalletSnapshot,
   WatchlistItem,
 } from './types';
+import type { Store } from './store';
 
 const emptyDb = (): DB => ({
   version: 2,
@@ -32,10 +33,10 @@ export function snapshotKey(network: string, address: string): string {
 }
 
 /**
- * File-backed JSON store with atomic writes. Single-process and good enough for a
- * hackathon; swap the class for a Postgres implementation later without touching callers.
+ * File-backed JSON fallback with atomic writes. Used when DATABASE_URL is empty;
+ * PostgresStore is the primary implementation.
  */
-export class JsonStore {
+export class JsonStore implements Store {
   private db: DB;
   private readonly file: string;
 

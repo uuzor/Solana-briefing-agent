@@ -41,7 +41,7 @@ function cooldownOk(wallet: TrackedWallet): boolean {
 }
 
 async function refreshAllWallets(ctx: AppContext): Promise<void> {
-  const wallets = ctx.store.listAllWallets();
+  const wallets = await ctx.store.listAllWallets();
   if (wallets.length === 0) {
     logger.debug('walletWorker.no_wallets');
     return;
@@ -50,14 +50,15 @@ async function refreshAllWallets(ctx: AppContext): Promise<void> {
   for (const wallet of wallets) {
     try {
       const current = await refreshWallet(ctx.cg, wallet);
-      const previous = ctx.store.getWalletSnapshot(wallet.id);
+      const previous = await ctx.store.getWalletSnapshot(wallet.id);
       const events = detectWalletActivity(previous, current, {
         largeTradeUsd: config.walletLargeTradeUsd,
         concentrationPct: config.walletConcentrationPct,
       });
 
       if (events.length > 0 && cooldownOk(wallet)) {
-        const deviceToken = wallet.deviceToken ?? ctx.store.getPrimaryDevice(wallet.userId)?.token;
+        const deviceToken =
+          wallet.deviceToken ?? (await ctx.store.getPrimaryDevice(wallet.userId))?.token;
         if (deviceToken) {
           const short = wallet.label || `${wallet.address.slice(0, 4)}…${wallet.address.slice(-4)}`;
           const sent = await ctx.fcm.send({
@@ -67,7 +68,7 @@ async function refreshAllWallets(ctx: AppContext): Promise<void> {
             data: { walletId: wallet.id, address: wallet.address, network: wallet.network },
           });
           if (sent.ok) {
-            ctx.store.markWalletActivityAlert(wallet.id);
+            await ctx.store.markWalletActivityAlert(wallet.id);
             logger.info('wallet.activity_sent', {
               walletId: wallet.id,
               events: events.length,
@@ -79,8 +80,8 @@ async function refreshAllWallets(ctx: AppContext): Promise<void> {
         }
       }
 
-      ctx.store.setWalletSnapshot(current);
-      ctx.store.markWalletRefreshed(wallet.id);
+      await ctx.store.setWalletSnapshot(current);
+      await ctx.store.markWalletRefreshed(wallet.id);
     } catch (err) {
       logger.warn('walletWorker.refresh_failed', {
         walletId: wallet.id,
@@ -95,8 +96,8 @@ async function refreshAllWallets(ctx: AppContext): Promise<void> {
 async function maybeDailySummaries(ctx: AppContext): Promise<void> {
   const now = Date.now();
 
-  for (const user of ctx.store.listUsers()) {
-    const wallets = ctx.store.listWallets(user.id);
+  for (const user of await ctx.store.listUsers()) {
+    const wallets = await ctx.store.listWallets(user.id);
     if (wallets.length === 0) continue;
 
     const last = user.lastDailySummaryAt ? Date.parse(user.lastDailySummaryAt) : 0;
@@ -107,14 +108,19 @@ async function maybeDailySummaries(ctx: AppContext): Promise<void> {
           (!last || now - last >= 24 * 60 * 60_000);
     if (!due) continue;
 
-    const device = ctx.store.getPrimaryDevice(user.id);
+    const device = await ctx.store.getPrimaryDevice(user.id);
     if (!device) continue;
 
-    const entries = wallets
-      .map((wallet) => ({ wallet, snapshot: ctx.store.getWalletSnapshot(wallet.id) }))
-      .filter((entry): entry is { wallet: TrackedWallet; snapshot: WalletSnapshot } =>
-        Boolean(entry.snapshot),
-      );
+    const entries = (
+      await Promise.all(
+        wallets.map(async (wallet) => ({
+          wallet,
+          snapshot: await ctx.store.getWalletSnapshot(wallet.id),
+        })),
+      )
+    ).filter((entry): entry is { wallet: TrackedWallet; snapshot: WalletSnapshot } =>
+      Boolean(entry.snapshot),
+    );
     if (entries.length === 0) continue;
 
     const total = entries.reduce((sum, entry) => sum + entry.snapshot.totalValueUsd, 0);
@@ -147,7 +153,7 @@ async function maybeDailySummaries(ctx: AppContext): Promise<void> {
       data: { kind: 'daily_summary' },
     });
     if (sent.ok) {
-      ctx.store.markDailySummary(user.id);
+      await ctx.store.markDailySummary(user.id);
       logger.info('wallet.daily_summary_sent', {
         userId: user.id,
         wallets: entries.length,

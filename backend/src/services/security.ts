@@ -19,6 +19,8 @@ export interface SecurityResult {
   name: string;
   symbol: string;
   image: string | null;
+  coingeckoCoinId: string | null;
+  categories: string[];
   gtScore: number;
   gtVerified: boolean;
   mintAuthority: boolean;
@@ -97,6 +99,8 @@ export async function getSecurity(
     name: info.name,
     symbol: info.symbol,
     image: info.image?.large ?? info.image_url ?? null,
+    coingeckoCoinId: info.coingecko_coin_id ?? null,
+    categories: Array.isArray(info.categories) ? info.categories : [],
     gtScore,
     gtVerified: Boolean(info.gt_verified),
     mintAuthority,

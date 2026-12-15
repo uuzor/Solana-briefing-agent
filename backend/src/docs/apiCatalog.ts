@@ -372,13 +372,213 @@ const widgetWalletFields: FieldDoc[] = [
   str('lastUpdatedAt', 'Snapshot timestamp'),
 ];
 
+const briefMetricFields: FieldDoc[] = [
+  str('id', 'Brief-local metric id'),
+  str('kind', 'Metric kind', {
+    enum: ['price', 'change', 'value', 'spread', 'safety', 'flow', 'macro', 'count'],
+  }),
+  str('label', 'Display label'),
+  field('value', 'number | string | boolean | null', 'Metric value'),
+  str('unit', 'Metric unit', {
+    enum: ['usd', 'pct', 'bps', 'count', 'score', 'boolean', 'text'],
+    required: false,
+  }),
+  str('citationId', 'Citation that produced this number'),
+  str('asOf', 'Metric timestamp'),
+];
+
+const briefCitationFields: FieldDoc[] = [
+  str('id', 'Brief-local citation id'),
+  str('endpoint', 'CoinGecko endpoint path'),
+  obj('params', 'Request params used for the call', [
+    str('*', 'Any string/number/boolean/null param'),
+  ]),
+  str('fetchedAt', 'Fetch timestamp'),
+  str('sourceUrl', 'Key-free source URL', { required: false }),
+  str('responseHash', 'Optional response hash', { required: false }),
+];
+
+const briefItemFields: FieldDoc[] = [
+  str('id', 'Brief-local item id'),
+  str('symbol', 'Token symbol', { required: false }),
+  str('address', 'Token address', { required: false }),
+  str('name', 'Token name', { required: false }),
+  str('title', 'Item title'),
+  str('why', 'Short deterministic explanation', { required: false }),
+  arr('metricIds', 'Metrics displayed by this item', 'string'),
+  arr('citationIds', 'Citations backing this item', 'string'),
+  arr('interestTagIds', 'Interest tags that matched', 'string', { required: false }),
+  num('interestWeight', 'Interest weight 0..1', { required: false }),
+  num('materiality', 'Ranking score', { required: false }),
+  obj('metadata', 'Extra item metadata', [str('*', 'Any JSON value')], { required: false }),
+];
+
+const briefFields: FieldDoc[] = [
+  str('id', 'Brief UUID'),
+  str('userId', 'Owner UUID'),
+  str('walletId', 'Selected wallet UUID or null', { nullable: true, required: false }),
+  str('kind', 'Brief kind', { enum: ['daily', 'weekly', 'alert', 'on_demand'] }),
+  str('status', 'Brief status', { enum: ['queued', 'collecting', 'narrating', 'ready', 'failed'] }),
+  str('asOf', 'Data timestamp'),
+  str('generatedAt', 'Generation timestamp'),
+  obj('wallet', 'Wallet summary', [
+    str('network', 'Network'),
+    str('address', 'Address'),
+    str('label', 'Label', { nullable: true }),
+    num('totalValueUsd', 'Total value'),
+    num('change24hUsd', '24h change USD'),
+    num('change24hPct', '24h change percent'),
+  ], { nullable: true, required: false }),
+  obj('personalization', 'Declared/inferred interests used for this brief', [
+    arr('tagIds', 'Interest tag ids', 'string'),
+    arr('tokenAddresses', 'Specific token addresses', 'string'),
+    arr('exclusions', 'Excluded values', 'string'),
+    str('source', 'declared | inferred | mixed | default'),
+  ], { required: false }),
+  str('summary', 'Deterministic summary'),
+  arr('sections', 'Brief sections', obj('section', 'Section', [
+    str('type', 'wallet | movers | interests | rwa | safety | news | macro | discovery'),
+    str('title', 'Section title'),
+    arr('items', 'Items', obj('item', 'Brief item', briefItemFields)),
+  ])),
+  arr('metrics', 'All metrics; every metric has a citation', obj('metric', 'Metric', briefMetricFields)),
+  arr('citations', 'All CoinGecko calls used', obj('citation', 'Citation', briefCitationFields)),
+  str('attribution', 'Data attribution'),
+  str('visibility', 'private | public'),
+  str('createdAt', 'Created timestamp'),
+  str('updatedAt', 'Updated timestamp'),
+];
+
+const briefExample = {
+  id: 'f1b27145-605d-5003-b2b4-0414bc476b0f',
+  userId: '11111111-1111-4111-8111-111111111111',
+  walletId: '22222222-2222-4222-8222-222222222222',
+  kind: 'on_demand',
+  status: 'ready',
+  asOf: '2026-12-15T07:30:00.000Z',
+  generatedAt: '2026-12-15T07:30:00.000Z',
+  summary: 'Your wallet is down 2.1% ($210) today. SOL is the biggest move.',
+  personalization: {
+    tagIds: ['sector:ai'],
+    tokenAddresses: [],
+    exclusions: [],
+    source: 'declared',
+  },
+  sections: [
+    {
+      type: 'wallet',
+      title: 'Your wallet',
+      items: [
+        { id: 'i1', title: 'Wallet overview', metricIds: ['m1'], citationIds: ['c1'] },
+      ],
+    },
+  ],
+  metrics: [
+    {
+      id: 'm1',
+      kind: 'value',
+      label: 'Wallet value',
+      value: 10000,
+      unit: 'usd',
+      citationId: 'c1',
+      asOf: '2026-12-15T07:30:00.000Z',
+    },
+  ],
+  citations: [
+    {
+      id: 'c1',
+      endpoint: '/onchain/wallets/So11111111111111111111111111111111111111112/balances',
+      params: { networks: 'solana' },
+      fetchedAt: '2026-12-15T07:30:00.000Z',
+      sourceUrl:
+        'https://pro-api.coingecko.com/api/v3/onchain/wallets/So11111111111111111111111111111111111111112/balances?networks=solana',
+    },
+  ],
+  attribution: 'Data by CoinGecko API',
+  visibility: 'private',
+  createdAt: '2026-12-15T07:30:00.000Z',
+  updatedAt: '2026-12-15T07:30:00.000Z',
+};
+
+const billingEntitlementFields: FieldDoc[] = [
+  num('maxWallets', 'Maximum tracked wallets'),
+  num('maxWatchlist', 'Maximum watchlist items'),
+  num('maxAlerts', 'Maximum alerts'),
+  bool('dailyBrief', 'Daily brief entitlement'),
+  bool('realtimeAlerts', 'Realtime alert entitlement'),
+  bool('aiNarrative', 'AI narrative entitlement'),
+  num('historyDays', 'History retention in days'),
+  bool('shareLinks', 'Public share-link entitlement'),
+];
+
+const billingStatusFields: FieldDoc[] = [
+  str('plan', 'Current plan', { enum: ['free', 'pro'] }),
+  str('status', 'Subscription status', {
+    enum: ['active', 'past_due', 'canceled', 'expired'],
+  }),
+  num('creditsRemaining', 'Current credit balance'),
+  num('creditsGranted', 'Lifetime credits granted'),
+  num('creditsUsed', 'Lifetime credits consumed'),
+  str('periodStart', 'Current period start', { nullable: true }),
+  str('periodEnd', 'Current period end', { nullable: true }),
+  obj('entitlements', 'Plan limits and feature flags', billingEntitlementFields),
+  bool('canUseAiNarrative', 'Plan is active and has at least one credit'),
+  bool('canGenerateBrief', 'Plan is active'),
+  str('updatedAt', 'Last billing update'),
+];
+
+const billingLedgerFields: FieldDoc[] = [
+  str('id', 'Ledger entry UUID'),
+  str('userId', 'Owner UUID'),
+  num('delta', 'Positive grant or negative consume'),
+  str('reason', 'Credit reason', {
+    enum: [
+      'pro_purchase',
+      'pro_renewal',
+      'free_trial',
+      'ai_narrative',
+      'premium_brief',
+      'refund',
+      'admin_grant',
+      'adjustment',
+    ],
+  }),
+  str('reference', 'Optional brief/payment reference', { nullable: true, required: false }),
+  num('balanceAfter', 'Balance after this entry'),
+  obj('metadata', 'Extra ledger metadata', [str('*', 'Any JSON value')], { required: false }),
+  str('createdAt', 'Entry timestamp'),
+];
+
+const billingStatusExample = {
+  plan: 'pro',
+  status: 'active',
+  creditsRemaining: 99,
+  creditsGranted: 100,
+  creditsUsed: 1,
+  periodStart: '2026-12-15T07:53:10.037Z',
+  periodEnd: '2027-01-14T07:53:10.037Z',
+  entitlements: {
+    maxWallets: 5,
+    maxWatchlist: 100,
+    maxAlerts: 50,
+    dailyBrief: true,
+    realtimeAlerts: true,
+    aiNarrative: true,
+    historyDays: 365,
+    shareLinks: true,
+  },
+  canUseAiNarrative: true,
+  canGenerateBrief: true,
+  updatedAt: '2026-12-15T07:53:10.037Z',
+};
+
 const ENDPOINTS: EndpointDoc[] = [
   {
     method: 'GET',
     path: '/health',
     summary: 'Liveness and runtime snapshot',
     description:
-      'Returns uptime, cache stats, stored entity counts, whether the CoinGecko key is configured, and the push mode.',
+      'Returns uptime, cache stats, the active store backend, stored entity counts, whether the CoinGecko key is configured, Realtime availability, and the push mode.',
     auth: false,
     responses: [
       response(
@@ -393,6 +593,7 @@ const ENDPOINTS: EndpointDoc[] = [
             num('hits', 'Cache hits'),
             num('misses', 'Cache misses'),
           ]),
+          str('store', 'Active persistence backend', { enum: ['postgres', 'json'] }),
           obj('counts', 'Stored entity counts', [
             num('users', 'Users'),
             num('devices', 'Devices'),
@@ -400,6 +601,12 @@ const ENDPOINTS: EndpointDoc[] = [
             num('alerts', 'Alert rules'),
             num('wallets', 'Tracked wallets'),
           ]),
+          obj('history', 'Persistent history store stats', [
+            num('series', 'Stored series'),
+            num('points', 'Stored points'),
+            num('bytes', 'history_series table size in bytes'),
+          ]),
+          str('realtime', 'Neon Realtime availability', { enum: ['enabled', 'disabled'] }),
           bool('coingeckoKeyConfigured', 'True when COINGECKO_API_KEY is loaded'),
           str('push', 'Push mode', { enum: ['dry-run', 'fcm'] }),
         ],
@@ -407,7 +614,10 @@ const ENDPOINTS: EndpointDoc[] = [
           ok: true,
           uptimeSec: 42,
           cache: { entries: 0, live: 0, hits: 0, misses: 0 },
+          store: 'postgres',
           counts: { users: 0, devices: 0, watchlist: 0, alerts: 0, wallets: 0 },
+          history: { series: 0, points: 0, bytes: 32768 },
+          realtime: 'enabled',
           coingeckoKeyConfigured: true,
           push: 'dry-run',
         },
@@ -491,6 +701,85 @@ const ENDPOINTS: EndpointDoc[] = [
   },
   {
     method: 'GET',
+    path: '/search',
+    summary: 'Search coins by name or symbol',
+    description:
+      'Searches CoinGecko coins and enriches the top matches with 24h market data and icons. Pass symbol=SOL to rank the exact ticker first; q and query are free-text aliases.',
+    auth: false,
+    queryParams: [
+      queryParam('q', 'string', 'Free-text coin name or symbol', {
+        required: false,
+        example: 'solana',
+      }),
+      queryParam('query', 'string', 'Alias for q', { required: false }),
+      queryParam('symbol', 'string', 'Ticker to rank first', {
+        required: false,
+        example: 'SOL',
+      }),
+      queryParam('limit', 'number', 'Maximum results (1-50)', { default: 10 }),
+    ],
+    responses: [
+      response(
+        200,
+        'Ranked coin matches',
+        [
+          str('query', 'Free-text query; null when symbol was supplied', { nullable: true }),
+          str('symbol', 'Normalized ticker; null for free-text search', { nullable: true }),
+          num('count', 'Number of returned matches'),
+          obj(
+            'bestMatch',
+            'Exact-symbol match when available, otherwise the top result',
+            [
+              str('id', 'CoinGecko coin id'),
+              str('symbol', 'Ticker'),
+              str('name', 'Coin name'),
+              str('image', 'Coin icon URL', { nullable: true }),
+              num('marketCapRank', 'Market-cap rank', { nullable: true }),
+              num('priceUsd', 'Current USD price', { nullable: true }),
+              num('change24hPct', '24h price change percentage', { nullable: true }),
+              num('marketCapUsd', 'Market cap in USD', { nullable: true }),
+              str('match', 'How the result matched', { enum: ['symbol', 'name', 'fuzzy'] }),
+            ],
+            { nullable: true },
+          ),
+          arr('items', 'Ranked matches', 'CoinSearchItem'),
+          str('asOf', 'Snapshot timestamp'),
+          str('attribution', 'Data attribution'),
+          arr(
+            'sources',
+            'Upstream endpoints used',
+            obj('source', 'Source endpoint', [
+              str('endpoint', 'Endpoint URL'),
+              str('fetchedAt', 'Fetch timestamp'),
+            ]),
+          ),
+        ],
+        {
+          query: null,
+          symbol: 'SOL',
+          count: 2,
+          bestMatch: {
+            id: 'solana',
+            symbol: 'sol',
+            name: 'Solana',
+            image: 'https://coin-images.coingecko.com/coins/images/4128/large/solana.png',
+            marketCapRank: 5,
+            priceUsd: 150.2,
+            change24hPct: -2.1,
+            marketCapUsd: 70000000000,
+            match: 'symbol',
+          },
+          items: [],
+          asOf: '2026-12-15T15:40:00.000Z',
+          attribution: 'Data by CoinGecko API',
+          sources: [],
+        },
+      ),
+    ],
+    errors: [validationError],
+  },
+  {
+    method: 'GET',
     path: '/token/:address/security',
     summary: 'Token safety score and risk flags',
     description:
@@ -563,6 +852,124 @@ const ENDPOINTS: EndpointDoc[] = [
       error(400, 'invalid_amount', 'Amount is not positive'),
       error(422, 'no_liquidity', 'No pool with liquidity and price'),
       error(422, 'no_price', 'Pool price unavailable'),
+    ],
+  },
+  {
+    method: 'GET',
+    path: '/token/:address/ohlcv',
+    summary: 'Persistent OHLCV history with incremental backfill',
+    description:
+      'Returns candles from the durable history store. Only missing ranges are fetched from CoinGecko; the open tail is refreshed with a small overlap.',
+    auth: false,
+    pathParams: [pathParam('address', 'string', 'Solana token mint address')],
+    queryParams: [
+      queryParam('network', 'string', 'Network', { default: 'solana' }),
+      queryParam('timeframe', 'string', 'Candle interval', {
+        enum: ['day', 'hour', 'minute'],
+        default: 'hour',
+      }),
+      queryParam(
+        'from',
+        'string',
+        'Range start (ISO 8601 or epoch seconds); defaults to to - limit candles',
+        { required: false },
+      ),
+      queryParam('to', 'string', 'Range end (ISO 8601 or epoch seconds); defaults to now', {
+        required: false,
+      }),
+      queryParam('limit', 'number', 'Candles used for the default range when from is omitted', {
+        default: 500,
+      }),
+    ],
+    responses: [
+      response(
+        200,
+        'Candles, oldest first',
+        [
+          str('network', 'Network'),
+          str('address', 'Token address'),
+          str('timeframe', 'Candle interval', { enum: ['day', 'hour', 'minute'] }),
+          str('from', 'Requested range start'),
+          str('to', 'Requested range end'),
+          str('source', 'Where this response came from', {
+            enum: ['store', 'upstream', 'mixed'],
+          }),
+          num('fetchedPages', 'Upstream pages fetched for this request; 0 means store-only'),
+          arr(
+            'candles',
+            'Candles, oldest first',
+            obj('candle', 'OHLCV candle', [
+              num('ts', 'Epoch seconds'),
+              str('time', 'ISO timestamp'),
+              num('open', 'Open price USD'),
+              num('high', 'High price USD'),
+              num('low', 'Low price USD'),
+              num('close', 'Close price USD'),
+              num('volume', 'Volume in USD'),
+            ]),
+          ),
+          num('points', 'Number of candles returned'),
+          obj('coverage', 'Stored coverage for this series', [
+            str('from', 'Coverage start', { nullable: true }),
+            str('to', 'Coverage end', { nullable: true }),
+          ]),
+          str('storedAt', 'Last store write', { nullable: true }),
+          str('asOf', 'Response timestamp'),
+          str('attribution', 'Data attribution'),
+          arr(
+            'sources',
+            'CoinGecko endpoint used',
+            obj('source', 'Source', [
+              str('endpoint', 'CoinGecko endpoint path'),
+              str('fetchedAt', 'Fetch timestamp'),
+            ]),
+          ),
+        ],
+        {
+          network: 'solana',
+          address: 'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN',
+          timeframe: 'day',
+          from: '2025-12-12T00:00:00.000Z',
+          to: '2026-12-12T00:00:00.000Z',
+          source: 'store',
+          fetchedPages: 0,
+          points: 366,
+          candles: [
+            {
+              ts: 1765497600,
+              time: '2025-12-12T00:00:00.000Z',
+              open: 0.21,
+              high: 0.23,
+              low: 0.2,
+              close: 0.22,
+              volume: 1234567,
+            },
+          ],
+          coverage: {
+            from: '2025-12-12T00:00:00.000Z',
+            to: '2026-12-12T00:00:00.000Z',
+          },
+          storedAt: '2026-12-14T13:49:00.000Z',
+          asOf: '2026-12-14T13:49:00.000Z',
+          attribution: 'Data by CoinGecko API',
+          sources: [
+            {
+              endpoint:
+                '/onchain/networks/solana/tokens/JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN/ohlcv/day',
+              fetchedAt: '2026-12-14T13:49:00.000Z',
+            },
+          ],
+        },
+      ),
+    ],
+    errors: [
+      validationError,
+      error(400, 'invalid_address', 'Address fails format check'),
+      error(400, 'invalid_timestamp', 'from/to is not ISO 8601 or epoch seconds'),
+      error(400, 'invalid_range', 'from is not before to'),
+      error(400, 'range_too_large', 'Range exceeds day 5y / hour 2y / minute 7d'),
+      error(422, 'history_page_limit', 'Range needs more than OHLCV_MAX_PAGES upstream pages'),
+      error(404, 'not_found', 'No candles exist for the range'),
     ],
   },
   {
@@ -712,13 +1119,18 @@ const ENDPOINTS: EndpointDoc[] = [
     path: '/watchlist',
     summary: 'Watch a token and optionally create alerts in one call',
     description:
-      'Auto-fills symbol/name from CoinGecko, auto-resolves the device, and can create up to 20 alert rules.',
+      'Accepts an address, CoinGecko coinId, or ticker. A ticker or coinId is resolved to its Solana mint automatically. Auto-fills symbol/name, auto-resolves the device, and can create up to 20 alert rules.',
     auth: true,
     body: bodyDoc(
       [
         str('network', 'Network', { default: 'solana' }),
-        str('address', 'Token mint address'),
-        str('symbol', 'Token symbol; auto-filled if omitted', { required: false }),
+        str('address', 'Token mint address; optional when coinId or symbol is supplied', {
+          required: false,
+        }),
+        str('coinId', 'CoinGecko coin id, e.g. bonk', { required: false }),
+        str('symbol', 'Token ticker; resolved to a Solana address when address is omitted', {
+          required: false,
+        }),
         str('name', 'Token name; auto-filled if omitted', { required: false }),
         str('note', 'User note', { required: false }),
         str('deviceToken', 'Device token; defaults to the latest registered device', {
@@ -761,6 +1173,7 @@ const ENDPOINTS: EndpointDoc[] = [
       validationError,
       error(400, 'invalid_address', 'Address fails format check'),
       error(400, 'no_device', 'Alerts requested but no deviceToken and no registered device'),
+      error(404, 'coin_not_found', 'No Solana address found for the supplied coinId or symbol'),
       error(409, 'device_in_use', 'deviceToken belongs to another user'),
     ],
   },
@@ -1085,6 +1498,46 @@ const ENDPOINTS: EndpointDoc[] = [
   },
   {
     method: 'GET',
+    path: '/realtime/wallet-snapshots',
+    summary: 'Sealed Neon Realtime capability for wallet snapshots',
+    description:
+      'Returns a short-lived sealed capability over a SELECT scoped to the authenticated user. The client subscribes with the Neon Realtime SDK; Postgres row changes then stream without polling. The database connection string and secret never leave the backend.',
+    auth: true,
+    responses: [
+      response(
+        200,
+        'Sealed Realtime capability',
+        [
+          obj('sealed', 'Sealed query capability', [
+            str('capability', 'Opaque token passed to the Realtime client'),
+            str('queryFingerprint', 'Hash of the sealed query'),
+            num('expiresAt', 'Capability expiry as epoch milliseconds'),
+          ]),
+          str('url', 'Neon Realtime WebSocket URL'),
+          str('db', 'Database name'),
+        ],
+        {
+          sealed: {
+            capability: 'eyJhbGciOiJkaXIi...',
+            queryFingerprint: '4cfa6f7607c804b83ed755e8d7470733d68298084a3e68af3435efc504137321',
+            expiresAt: 1797260948000,
+          },
+          url: 'wss://ep-...rt.c-8.us-east-2.aws.neon.tech/',
+          db: 'neondb',
+        },
+      ),
+    ],
+    errors: [
+      ...authErrors,
+      error(
+        503,
+        'realtime_unavailable',
+        'NEON_REALTIME_URL or NEON_REALTIME_SECRET is not configured, or the Realtime SDK failed to load',
+      ),
+    ],
+  },
+  {
+    method: 'GET',
     path: '/widget',
     summary: 'Aggregate widget payload for a device',
     description:
@@ -1143,6 +1596,234 @@ const ENDPOINTS: EndpointDoc[] = [
       ),
     ],
     errors: [...authErrors, error(404, 'not_found', 'Device not found')],
+  },
+  {
+    method: 'POST',
+    path: '/briefs',
+    summary: 'Build a deterministic, fully cited brief',
+    description:
+      'Loads the wallet snapshot, watchlist, declared interests, and exclusions, then builds and persists a Brief. Every metric has a CoinGecko citation. No LLM is called in this step.',
+    auth: true,
+    body: bodyDoc(
+      [
+        str('walletId', 'Tracked wallet UUID; defaults to the first wallet', { required: false }),
+        str('kind', 'Brief kind', {
+          enum: ['daily', 'weekly', 'alert', 'on_demand'],
+          default: 'on_demand',
+        }),
+        str('asOf', 'Optional requested data timestamp (collector uses fresh data)', {
+          required: false,
+        }),
+        bool('narrate', 'Reserved for the AI narrative step', { default: false }),
+      ],
+      { kind: 'on_demand' },
+    ),
+    responses: [
+      response(201, 'Brief built and persisted', briefFields, briefExample),
+    ],
+    errors: [
+      ...authErrors,
+      validationError,
+      error(404, 'not_found', 'walletId does not belong to this user'),
+      error(500, 'brief_invalid', 'Collector output failed BriefSchema validation'),
+    ],
+  },
+  {
+    method: 'GET',
+    path: '/briefs',
+    summary: 'List the user’s briefs',
+    auth: true,
+    queryParams: [
+      queryParam('limit', 'number', 'Maximum briefs to return', { default: 20 }),
+      queryParam('cursor', 'string', 'Pagination cursor', { required: false }),
+      queryParam('status', 'string', 'Filter by status', {
+        enum: ['queued', 'collecting', 'narrating', 'ready', 'failed'],
+        required: false,
+      }),
+      queryParam('kind', 'string', 'Filter by kind', {
+        enum: ['daily', 'weekly', 'alert', 'on_demand'],
+        required: false,
+      }),
+    ],
+    responses: [
+      response(
+        200,
+        'Briefs, newest first',
+        [arr('items', 'Briefs', obj('brief', 'Canonical Brief', briefFields)), str('nextCursor', 'Cursor or null', { nullable: true })],
+        { items: [briefExample], nextCursor: null },
+      ),
+    ],
+    errors: [...authErrors, validationError],
+  },
+  {
+    method: 'GET',
+    path: '/briefs/latest',
+    summary: 'Latest brief for the current user',
+    auth: true,
+    responses: [response(200, 'Latest brief', briefFields, briefExample)],
+    errors: [...authErrors, error(404, 'not_found', 'No briefs yet')],
+  },
+  {
+    method: 'GET',
+    path: '/briefs/:id',
+    summary: 'One brief with metrics and citations',
+    auth: true,
+    pathParams: [pathParam('id', 'string', 'Brief UUID')],
+    responses: [response(200, 'Brief', briefFields, briefExample)],
+    errors: [...authErrors, validationError, error(404, 'not_found', 'Brief not found')],
+  },
+  {
+    method: 'PATCH',
+    path: '/briefs/:id/narrative',
+    summary: 'Persist a validated AI narrative and audit run',
+    description:
+      'Called by the Next.js BFF after it validates that prose has no digits and every metricId exists. The backend re-validates, stores the narrative in briefs.payload, and appends an ai_runs row.',
+    auth: true,
+    pathParams: [pathParam('id', 'string', 'Brief UUID')],
+    body: bodyDoc(
+      [
+        str('summary', 'Connective summary with no digits'),
+        arr(
+          'items',
+          'Why lines keyed to existing metric ids',
+          obj('item', 'Narrative item', [
+            str('metricId', 'Existing metric id'),
+            str('why', 'No-digit explanation'),
+          ]),
+        ),
+        str('provider', 'AI provider', { required: false, default: 'openrouter' }),
+        str('model', 'Model id', { required: false }),
+        str('promptVersion', 'Prompt version', { required: false }),
+        str('status', 'Run status', {
+          enum: ['succeeded', 'failed', 'skipped'],
+          default: 'succeeded',
+        }),
+        str('error', 'Failure detail', { required: false }),
+        obj('usage', 'Token and latency metadata', [
+          num('inputTokens', 'Input tokens', { required: false }),
+          num('outputTokens', 'Output tokens', { required: false }),
+          num('latencyMs', 'Latency in milliseconds', { required: false }),
+        ], { required: false }),
+      ],
+      {
+        summary: 'Your cited brief is ready.',
+        items: [{ metricId: 'm1', why: 'A cited move changed this position.' }],
+        provider: 'openrouter',
+        model: 'meta/muse-ember-1.1:free',
+        promptVersion: 'narrative-v1',
+        status: 'succeeded',
+      },
+    ),
+    responses: [
+      response(200, 'Narrative persisted', [
+        obj('brief', 'Updated brief', briefFields),
+        obj('aiRun', 'Persisted AI run', [
+          str('id', 'Run UUID'),
+          str('provider', 'AI provider'),
+          str('model', 'Model id'),
+          str('status', 'Run status'),
+          num('inputTokens', 'Input tokens', { nullable: true }),
+          num('outputTokens', 'Output tokens', { nullable: true }),
+          num('latencyMs', 'Latency in milliseconds', { nullable: true }),
+          str('createdAt', 'ISO timestamp'),
+        ], { nullable: true }),
+      ]),
+    ],
+    errors: [...authErrors, validationError, error(404, 'not_found', 'Brief not found')],
+  },
+  {
+    method: 'GET',
+    path: '/billing/status',
+    summary: 'Plan, credits, period, and entitlements',
+    auth: true,
+    responses: [response(200, 'Current billing status', billingStatusFields, billingStatusExample)],
+    errors: [...authErrors],
+  },
+  {
+    method: 'GET',
+    path: '/billing/ledger',
+    summary: 'Credit ledger entries',
+    auth: true,
+    queryParams: [
+      queryParam('limit', 'number', 'Maximum entries to return', { default: 50 }),
+    ],
+    responses: [
+      response(
+        200,
+        'Ledger entries, newest first',
+        [
+          arr('items', 'Credit ledger entries', obj('entry', 'Ledger entry', billingLedgerFields)),
+          str('nextCursor', 'Cursor or null', { nullable: true }),
+        ],
+        {
+          items: [
+            {
+              id: '33333333-3333-4333-8333-333333333333',
+              userId: '11111111-1111-4111-8111-111111111111',
+              delta: -1,
+              reason: 'ai_narrative',
+              reference: 'brief-1',
+              balanceAfter: 99,
+              metadata: { consumedBy: 'api' },
+              createdAt: '2026-12-15T07:53:10.037Z',
+            },
+          ],
+          nextCursor: null,
+        },
+      ),
+    ],
+    errors: [...authErrors, validationError],
+  },
+  {
+    method: 'POST',
+    path: '/billing/grant',
+    summary: 'Admin/demo credit grant and Pro activation',
+    description:
+      'Requires both the user API key and x-billing-admin-secret. Disabled unless BILLING_ADMIN_SECRET is set. Use this to demo Pro before USDC verification lands.',
+    auth: true,
+    body: bodyDoc(
+      [
+        num('credits', 'Credits to grant', { default: 100 }),
+        str('reason', 'Credit reason', { default: 'admin_grant' }),
+        str('reference', 'Optional payment/brief reference', { required: false }),
+        str('idempotencyKey', 'Optional replay key', { required: false }),
+        str('plan', 'Optionally activate a plan', { enum: ['free', 'pro'], required: false }),
+        num('periodDays', 'Pro period length when plan=pro', { default: 30, required: false }),
+      ],
+      { credits: 100, plan: 'pro', periodDays: 30 },
+    ),
+    responses: [
+      response(201, 'Credits granted', billingStatusFields, billingStatusExample),
+    ],
+    errors: [
+      ...authErrors,
+      validationError,
+      error(401, 'invalid_billing_admin_secret', 'x-billing-admin-secret is missing or wrong'),
+      error(404, 'not_found', 'BILLING_ADMIN_SECRET is not configured'),
+    ],
+  },
+  {
+    method: 'POST',
+    path: '/billing/consume',
+    summary: 'Consume credits for AI narrative or premium work',
+    description:
+      'Idempotent when idempotencyKey is supplied. The future Next.js AI route should pass the brief id as the idempotency key.',
+    auth: true,
+    body: bodyDoc(
+      [
+        num('credits', 'Credits to consume', { default: 1 }),
+        str('reason', 'Credit reason', { default: 'ai_narrative' }),
+        str('reference', 'Optional brief/payment reference', { required: false }),
+        str('idempotencyKey', 'Optional replay key', { required: false }),
+      ],
+      { credits: 1, reason: 'ai_narrative', idempotencyKey: 'brief-1' },
+    ),
+    responses: [response(200, 'Credits consumed', billingStatusFields, billingStatusExample)],
+    errors: [
+      ...authErrors,
+      validationError,
+      error(402, 'insufficient_credits', 'Balance is lower than the requested credits'),
+    ],
   },
 ];
 

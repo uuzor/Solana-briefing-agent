@@ -3,8 +3,13 @@ import { TtlCache } from '../lib/cache';
 import { AppError, HttpError } from '../lib/errors';
 import { fetchJson } from '../lib/http';
 import type {
+  GeckoCoinDetail,
+  GeckoMarketCoin,
+  GeckoOhlcvAttributes,
   GeckoPool,
   GeckoResponse,
+  GeckoSearchCoin,
+  GeckoSearchResponse,
   GeckoTokenInfoAttributes,
   GeckoTokenPriceAttributes,
   GeckoWalletBalancesAttributes,
@@ -21,6 +26,10 @@ export const CACHE_TTL = {
   walletBalances: 30_000,
   walletPnl: 300_000,
   walletTrades: 15_000,
+  ohlcv: 5_000,
+  markets: 60_000,
+  search: 60_000,
+  coinDetail: 300_000,
 } as const;
 
 /**
@@ -47,6 +56,11 @@ export class CoinGeckoClient {
       }
     }
     return url.toString();
+  }
+
+  /** Public, key-free URL for citations. The API key is never included. */
+  sourceUrl(path: string, params?: Record<string, string | number | undefined>): string {
+    return this.url(path, params);
   }
 
   private async request<T>(path: string, params?: Record<string, string | number | undefined>): Promise<T> {
@@ -105,9 +119,81 @@ export class CoinGeckoClient {
     });
   }
 
+  /** Market data for watchlist/interest discovery; one call can cover many coin ids. */
+  async coinsMarkets(params: {
+    vs_currency?: string;
+    ids?: string[];
+    category?: string;
+    order?: string;
+    per_page?: number;
+    page?: number;
+    price_change_percentage?: string;
+    sparkline?: boolean;
+  } = {}): Promise<GeckoMarketCoin[]> {
+    const query = {
+      vs_currency: params.vs_currency ?? 'usd',
+      ids: params.ids?.join(','),
+      category: params.category,
+      order: params.order ?? 'market_cap_desc',
+      per_page: params.per_page ?? 20,
+      page: params.page ?? 1,
+      price_change_percentage: params.price_change_percentage ?? '24h',
+      sparkline: params.sparkline ? 'true' : 'false',
+    };
+    const key = `markets:${JSON.stringify(query)}`;
+    return this.cache.getOrLoad(key, CACHE_TTL.markets, () =>
+      this.request<GeckoMarketCoin[]>('/coins/markets', query),
+    );
+  }
+
   /** Account usage/credits — used for budget monitoring, never for user data. */
   async keyInfo(): Promise<Record<string, unknown>> {
     return this.cache.getOrLoad('key', CACHE_TTL.key, () => this.request<Record<string, unknown>>('/key'));
+  }
+
+  /** Free-text coin search. Returns icons and CoinGecko ids, not prices. */
+  async searchCoins(query: string): Promise<GeckoSearchCoin[]> {
+    const term = query.trim();
+    return this.cache.getOrLoad(`search:${term.toLowerCase()}`, CACHE_TTL.search, async () => {
+      const res = await this.request<GeckoSearchResponse>('/search', { query: term });
+      return res.coins ?? [];
+    });
+  }
+
+  /** Coin metadata, including `platforms` (the Solana mint lives at `platforms.solana`). */
+  async coinDetail(id: string): Promise<GeckoCoinDetail> {
+    return this.cache.getOrLoad(`coin:${id}`, CACHE_TTL.coinDetail, () =>
+      this.request<GeckoCoinDetail>(`/coins/${encodeURIComponent(id)}`, {
+        localization: 'false',
+        tickers: 'false',
+        market_data: 'false',
+        community_data: 'false',
+        developer_data: 'false',
+        sparkline: 'false',
+      }),
+    );
+  }
+
+  /**
+   * OHLCV page, newest first. The persistent HistoryStore owns long-term reuse;
+   * this short TTL only coalesces concurrent page fetches.
+   */
+  async tokenOhlcv(
+    network: string,
+    address: string,
+    timeframe: 'day' | 'hour' | 'minute',
+    opts: { beforeTimestamp?: number; limit?: number; currency?: string } = {},
+  ): Promise<GeckoOhlcvAttributes> {
+    const limit = opts.limit ?? 1_000;
+    const currency = opts.currency ?? 'usd';
+    const key = `ohlcv:${network}:${address}:${timeframe}:${opts.beforeTimestamp ?? 'latest'}:${limit}:${currency}`;
+    return this.cache.getOrLoad(key, CACHE_TTL.ohlcv, async () => {
+      const res = await this.request<GeckoResponse<{ attributes: GeckoOhlcvAttributes }>>(
+        `/onchain/networks/${encodeURIComponent(network)}/tokens/${encodeURIComponent(address)}/ohlcv/${timeframe}`,
+        { limit, currency, before_timestamp: opts.beforeTimestamp },
+      );
+      return res.data.attributes;
+    });
   }
 
   // ---- tracked wallets ----

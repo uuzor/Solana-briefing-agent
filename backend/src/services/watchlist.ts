@@ -1,5 +1,5 @@
 import type { CoinGeckoClient } from '../coingecko/client';
-import type { JsonStore } from '../store/jsonStore';
+import type { Store } from '../store/store';
 import type { WatchlistItem } from '../store/types';
 import { getSecurity } from './security';
 
@@ -12,16 +12,16 @@ export interface EnrichedWatchlistItem extends WatchlistItem {
 }
 
 export async function enrichWatchlist(
-  store: JsonStore,
+  store: Store,
   cg: CoinGeckoClient,
   userId: string,
   enrich: WatchlistEnrichment,
 ): Promise<EnrichedWatchlistItem[]> {
-  const items = store.listWatchlist(userId);
+  const items = await store.listWatchlist(userId);
   if (items.length === 0) return [];
 
   const alertCounts = new Map<string, number>();
-  for (const alert of store.listAlerts(userId)) {
+  for (const alert of await store.listAlerts(userId)) {
     const key = `${alert.network}:${alert.address}`;
     alertCounts.set(key, (alertCounts.get(key) ?? 0) + 1);
   }

@@ -33,7 +33,7 @@ export function startPoller(ctx: AppContext): () => void {
 }
 
 async function runOnce(ctx: AppContext): Promise<void> {
-  const alerts = ctx.store.listAllAlerts().filter((a) => a.enabled);
+  const alerts = (await ctx.store.listAllAlerts()).filter((a) => a.enabled);
   if (alerts.length === 0) {
     logger.debug('poller.no_alerts');
     return;
@@ -52,7 +52,7 @@ async function runOnce(ctx: AppContext): Promise<void> {
     const { network, address } = list[0];
     try {
       const current = await buildSnapshot(ctx.cg, network, address);
-      const previous = ctx.store.getSnapshot(network, address);
+      const previous = await ctx.store.getSnapshot(network, address);
 
       for (const alert of list) {
         const result = evaluateAlert(alert, previous, current, alert.symbol);
@@ -72,14 +72,14 @@ async function runOnce(ctx: AppContext): Promise<void> {
         });
 
         if (sent.ok) {
-          ctx.store.markTriggered(alert.id);
+          await ctx.store.markTriggered(alert.id);
           logger.info('alert.sent', { id: alert.id, type: alert.type, dryRun: sent.dryRun });
         } else {
           logger.warn('alert.send_failed', { id: alert.id, error: sent.error });
         }
       }
 
-      ctx.store.setSnapshot(current);
+      await ctx.store.setSnapshot(current);
     } catch (err) {
       logger.warn('poller.token_failed', {
         key,

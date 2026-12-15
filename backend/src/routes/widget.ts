@@ -14,24 +14,24 @@ export function widgetRouter(ctx: AppContext): Router {
   router.get('/', async (req, res, next) => {
     try {
       const query = widgetQuery.parse(req.query);
-      if (query.deviceToken && !ctx.store.findDevice(req.user!.id, query.deviceToken)) {
+      if (query.deviceToken && !(await ctx.store.findDevice(req.user!.id, query.deviceToken))) {
         res.status(404).json({ error: { code: 'not_found', message: 'Device not found' } });
         return;
       }
 
       const wallets = query.deviceToken
-        ? ctx.store.listWalletsForDevice(req.user!.id, query.deviceToken)
-        : ctx.store.listWallets(req.user!.id);
+        ? await ctx.store.listWalletsForDevice(req.user!.id, query.deviceToken)
+        : await ctx.store.listWallets(req.user!.id);
 
       const entries: Array<{ wallet: TrackedWallet; snapshot: WalletSnapshot }> = [];
       for (const wallet of wallets) {
-        let snapshot = ctx.store.getWalletSnapshot(wallet.id);
+        let snapshot = await ctx.store.getWalletSnapshot(wallet.id);
         const stale = !snapshot || Date.now() - Date.parse(snapshot.at) > config.widgetMaxStaleMs;
         if (stale) {
           try {
             snapshot = await refreshWallet(ctx.cg, wallet);
-            ctx.store.setWalletSnapshot(snapshot);
-            ctx.store.markWalletRefreshed(wallet.id);
+            await ctx.store.setWalletSnapshot(snapshot);
+            await ctx.store.markWalletRefreshed(wallet.id);
           } catch {
             // Keep the previous snapshot if a refresh fails.
           }

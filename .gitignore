@@ -13,3 +13,11 @@ data/cache/
 backend/data/
 backend/dist/
 *.tsbuildinfo
+.neon
+.vercel
+.env*
+
+# Local reference material and scratch state
+panelo-crm-template-main/
+panelo-crm-template-main.zip
+.agents_tmp/

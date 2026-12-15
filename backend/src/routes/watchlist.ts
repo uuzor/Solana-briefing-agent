@@ -9,6 +9,8 @@ import {
   updateWatchlistSchema,
 } from '../lib/validation';
 import { enrichWatchlist } from '../services/watchlist';
+import { resolveCoinAddress } from '../services/search';
+import type { Alert } from '../store/types';
 
 export function watchlistRouter(ctx: AppContext): Router {
   const router = Router();
@@ -27,13 +29,26 @@ export function watchlistRouter(ctx: AppContext): Router {
   router.post('/', async (req, res, next) => {
     try {
       const input = createWatchlistSchema.parse(req.body);
-      assertAddress(input.network, input.address);
+
+      let address = input.address;
+      let { symbol, name } = input;
+      if (!address) {
+        const resolved = await resolveCoinAddress(ctx.cg, {
+          coinId: input.coinId,
+          symbol: input.symbol,
+          network: input.network,
+        });
+        address = resolved.address;
+        symbol = resolved.symbol;
+        name = resolved.name;
+      }
+      assertAddress(input.network, address);
 
       const rules = input.alerts ?? [];
       let deviceToken = input.deviceToken;
       if (rules.length > 0) {
         if (!deviceToken) {
-          const primary = ctx.store.getPrimaryDevice(req.user!.id);
+          const primary = await ctx.store.getPrimaryDevice(req.user!.id);
           if (!primary) {
             throw new AppError(
               400,
@@ -43,18 +58,17 @@ export function watchlistRouter(ctx: AppContext): Router {
           }
           deviceToken = primary.token;
         } else {
-          const owner = ctx.store.findDeviceOwner(deviceToken);
+          const owner = await ctx.store.findDeviceOwner(deviceToken);
           if (owner && owner !== req.user!.id) {
             throw new AppError(409, 'deviceToken belongs to another user', 'device_in_use');
           }
-          if (!owner) ctx.store.upsertDevice(req.user!.id, deviceToken, 'unknown');
+          if (!owner) await ctx.store.upsertDevice(req.user!.id, deviceToken, 'unknown');
         }
       }
 
-      let { symbol, name } = input;
       if (!symbol || !name) {
         try {
-          const info = await ctx.cg.tokenInfo(input.network, input.address);
+          const info = await ctx.cg.tokenInfo(input.network, address);
           symbol = symbol ?? info.symbol;
           name = name ?? info.name;
         } catch {
@@ -62,21 +76,21 @@ export function watchlistRouter(ctx: AppContext): Router {
         }
       }
 
-      const item = ctx.store.addWatchlistItem(req.user!.id, {
+      const item = await ctx.store.addWatchlistItem(req.user!.id, {
         network: input.network,
-        address: input.address,
+        address,
         symbol,
         name,
         note: input.note,
       });
 
-      const alerts = [];
+      const alerts: Alert[] = [];
       if (deviceToken) {
         for (const rule of rules) {
           alerts.push(
-            ctx.store.createAlert(req.user!.id, {
+            await ctx.store.createAlert(req.user!.id, {
               network: input.network,
-              address: input.address,
+              address,
               type: rule.type,
               threshold: rule.threshold,
               deviceToken,
@@ -93,10 +107,10 @@ export function watchlistRouter(ctx: AppContext): Router {
     }
   });
 
-  router.patch('/:id', (req, res, next) => {
+  router.patch('/:id', async (req, res, next) => {
     try {
       const patch = updateWatchlistSchema.parse(req.body);
-      const item = ctx.store.updateWatchlistItem(req.user!.id, req.params.id, patch);
+      const item = await ctx.store.updateWatchlistItem(req.user!.id, req.params.id, patch);
       if (!item) throw new AppError(404, 'Watchlist item not found', 'not_found');
       res.json(item);
     } catch (err) {
@@ -104,13 +118,17 @@ export function watchlistRouter(ctx: AppContext): Router {
     }
   });
 
-  router.delete('/:id', (req, res) => {
-    const removed = ctx.store.removeWatchlistItem(req.user!.id, req.params.id);
-    if (!removed) {
-      res.status(404).json({ error: { code: 'not_found', message: 'Watchlist item not found' } });
-      return;
+  router.delete('/:id', async (req, res, next) => {
+    try {
+      const removed = await ctx.store.removeWatchlistItem(req.user!.id, req.params.id);
+      if (!removed) {
+        res.status(404).json({ error: { code: 'not_found', message: 'Watchlist item not found' } });
+        return;
+      }
+      res.status(204).send();
+    } catch (err) {
+      next(err);
     }
-    res.status(204).send();
   });
 
   return router;
