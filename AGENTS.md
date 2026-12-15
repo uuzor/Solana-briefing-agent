@@ -136,3 +136,15 @@ curl -s http://localhost:8080/health | jq '{store,realtime,counts,history}'
 curl -s "https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd&include_24hr_change=true" | jq .
 curl -s "https://api.geckoterminal.com/api/v2/simple/networks/solana/token_price/So11111111111111111111111111111111111111112" | jq .
 ```
+
+## Agent runtime and proposals
+- Shared contract: `packages/shared/src/agent.ts` defines `AgentRunSchema`, `AgentUISchema`, `ProposalSchema`, `AlertProposalPayloadSchema`, `WatchlistProposalPayloadSchema`, and `StartAgentRunSchema`.
+- Durable runtime: `backend/src/services/agent/runtime.ts` runs an OpenRouter tool loop (`resolve_token`, `compare_windows`, `cross_window`, `run_strategy`, `get_latest_brief`, `propose_watchlist_add`, `propose_alert`). It persists prose, a typed UI spec, steps, citations, token usage, and proposals through `AnalyticsStore.saveAgentRun`.
+- Routes: `POST /agent/runs`, `GET /agent/runs?limit=`, `GET /agent/runs/:id`. The catalog documents them in `backend/src/docs/apiCatalog.ts`.
+- Proposals never mutate state. `web/src/app/(main)/dashboard/chat/_components/proposal-card.tsx` and `web/src/lib/agent.ts` replay the existing alerts, briefs, or watchlist endpoints only after the user clicks Approve.
+- The alert poller calls `recordMonitorRun` (`backend/src/services/agent/monitor.ts`) before FCM, so every triggered alert appears in `/dashboard/agent` with a brief proposal.
+- Web inspector: `/dashboard/agent` (`page.tsx` + `_components/agent-ui.tsx`) renders artifact/proposal/text/trace nodes. Chat runs render inline and are not persisted; the inspector is for API and monitor runs.
+- Env: backend needs `OPENROUTER_API_KEY` (or `OPENROUTER`), optional `OPENROUTER_BASE_URL`, `OPENROUTER_CHAT_MODEL`/`OPENROUTER_MODEL`, `AGENT_MAX_STEPS` (default 6).
+- Tests: `backend/test/agent.test.cjs` covers tool loop/proposal shape; `packages/shared/test/agent.test.cjs` covers proposal validation and agent-run parsing.
+- Alert create now auto-registers a `web-<userId>` device when the user has none, so a proposal approval works from the web demo.
+- Vercel deploy pitfall: `vercel --prod` from the repo root uses the checked-in `.vercel/project.json`. To deploy the web project, set `VERCEL_ORG_ID=team_WbPZOz5524gQN53wY3xlHbay` and `VERCEL_PROJECT_ID=prj_ebG8l5aqCNRH53Wqkw7CggmEbyVc` explicitly; otherwise the API project may receive the build. Unset them before deploying the API.
