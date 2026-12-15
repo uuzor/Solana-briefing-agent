@@ -2,7 +2,7 @@
 
 Time-of-day analytics for Solana tokens, asked in chat.
 
-**Live demo:** https://tail-brief-web.vercel.app/dashboard/chat · **API:** https://tail-brief-api.vercel.app
+**Live demo:** https://tail-brief-web.vercel.app · **API catalog:** https://tail-brief-api.vercel.app/endpoints
 
 Built for the **CoinGecko × Superteam “Long Tail” hackathon**, AI Agents track.
 

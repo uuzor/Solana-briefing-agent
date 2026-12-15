@@ -65,7 +65,13 @@ export function createApp(ctx: AppContext) {
   app.use('/devices', devicesRouter(ctx));
   app.use('/realtime', realtimeRouter(ctx));
   app.use('/endpoints', endpointsRouter());
-  app.get('/', (_req, res) => res.redirect('/endpoints'));
+
+  // The web dashboard lives in a separate Vercel project. Keep browser routes working
+  // from the API domain too, while the JSON API stays under its own prefixes.
+  app.get('/', (_req, res) => res.redirect(config.webAppUrl));
+  app.get(['/dashboard', '/dashboard/*', '/share', '/share/*'], (req, res) => {
+    res.redirect(`${config.webAppUrl}${req.originalUrl}`);
+  });
 
   app.use((_req, res) => {
     res.status(404).json({ error: { code: 'not_found', message: 'Not found' } });

@@ -1864,7 +1864,7 @@ const ENDPOINTS: EndpointDoc[] = [
 
 export function buildApiCatalog(baseUrl: string): ApiCatalog {
   return {
-    name: 'Tail Brief API',
+    name: 'CoinDayTime API',
     version: '0.1.0',
     baseUrl,
     generatedAt: new Date().toISOString(),

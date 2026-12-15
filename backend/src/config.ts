@@ -16,6 +16,7 @@ export const config = {
   port: intEnv('PORT', 8080),
   coingeckoApiKey: process.env.COINGECKO_API_KEY ?? '',
   coingeckoBaseUrl: process.env.COINGECKO_BASE_URL ?? 'https://pro-api.coingecko.com/api/v3',
+  webAppUrl: (process.env.WEB_APP_URL ?? 'https://tail-brief-web.vercel.app').replace(/\/$/, ''),
   openrouterApiKey: process.env.OPENROUTER_API_KEY ?? process.env.OPENROUTER ?? '',
   openrouterBaseUrl: process.env.OPENROUTER_BASE_URL ?? 'https://openrouter.ai/api/v1',
   openrouterModel:
