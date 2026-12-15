@@ -158,6 +158,11 @@ export class PostgresAnalyticsStore implements AnalyticsStore {
     return res.rowCount ? mapAnalysis(res.rows[0]) : undefined;
   }
 
+  async getPublicAnalysis(slug: string): Promise<SavedAnalysis | undefined> {
+    const res = await this.pool.query('SELECT * FROM saved_analyses WHERE visibility = $1 AND share_slug = $2', ['public', slug]);
+    return res.rowCount ? mapAnalysis(res.rows[0]) : undefined;
+  }
+
   async replaceAnalysis(userId: string, id: string, input: SaveAnalysisInput): Promise<SavedAnalysis | undefined> {
     const existing = await this.getAnalysis(userId, id);
     if (!existing) return undefined;
@@ -218,6 +223,11 @@ export class PostgresAnalyticsStore implements AnalyticsStore {
 
   async getStrategy(userId: string, id: string): Promise<SavedStrategy | undefined> {
     const res = await this.pool.query('SELECT * FROM saved_strategies WHERE user_id = $1 AND id = $2', [userId, id]);
+    return res.rowCount ? mapStrategy(res.rows[0]) : undefined;
+  }
+
+  async getPublicStrategy(slug: string): Promise<SavedStrategy | undefined> {
+    const res = await this.pool.query('SELECT * FROM saved_strategies WHERE visibility = $1 AND share_slug = $2', ['public', slug]);
     return res.rowCount ? mapStrategy(res.rows[0]) : undefined;
   }
 

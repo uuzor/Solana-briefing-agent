@@ -75,11 +75,13 @@ export interface AnalyticsStore {
   saveAnalysis(userId: string, input: SaveAnalysisInput): Promise<SavedAnalysis>;
   listAnalyses(userId: string): Promise<SavedAnalysis[]>;
   getAnalysis(userId: string, id: string): Promise<SavedAnalysis | undefined>;
+  getPublicAnalysis(slug: string): Promise<SavedAnalysis | undefined>;
   replaceAnalysis(userId: string, id: string, input: SaveAnalysisInput): Promise<SavedAnalysis | undefined>;
   deleteAnalysis(userId: string, id: string): Promise<boolean>;
   saveStrategy(userId: string, input: SaveStrategyInput): Promise<SavedStrategy>;
   listStrategies(userId: string): Promise<SavedStrategy[]>;
   getStrategy(userId: string, id: string): Promise<SavedStrategy | undefined>;
+  getPublicStrategy(slug: string): Promise<SavedStrategy | undefined>;
   replaceStrategy(userId: string, id: string, input: SaveStrategyInput): Promise<SavedStrategy | undefined>;
   deleteStrategy(userId: string, id: string): Promise<boolean>;
   markStrategyRun(userId: string, id: string, resultId: string, runAt: string): Promise<SavedStrategy | undefined>;

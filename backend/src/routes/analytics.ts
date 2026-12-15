@@ -50,6 +50,42 @@ function strategyCompute(ctx: AppContext, rule: StrategyRule) {
 
 export function analyticsRouter(ctx: AppContext): Router {
   const router = Router();
+
+  router.get('/share/:slug', async (req, res, next) => {
+    try {
+      const analysis = await ctx.analytics.getPublicAnalysis(req.params.slug);
+      if (analysis) {
+        const cached = analysis.resultId ? await ctx.analytics.getCached(analysis.resultId) : undefined;
+        res.json({
+          analysis: {
+            name: analysis.name,
+            kind: analysis.kind,
+            createdAt: analysis.createdAt,
+            shareSlug: analysis.shareSlug,
+          },
+          result: cached?.result ?? null,
+          cache: cached ? { state: 'hit', cachedAt: cached.createdAt, key: cached.cacheKey } : null,
+        });
+        return;
+      }
+      const strategy = await ctx.analytics.getPublicStrategy(req.params.slug);
+      if (!strategy) throw new AppError(404, 'Shared result not found', 'not_found');
+      const cached = strategy.lastResultId ? await ctx.analytics.getCached(strategy.lastResultId) : undefined;
+      res.json({
+        strategy: {
+          name: strategy.name,
+          rule: strategy.rule,
+          createdAt: strategy.createdAt,
+          shareSlug: strategy.shareSlug,
+        },
+        result: cached?.result ?? null,
+        cache: cached ? { state: 'hit', cachedAt: cached.createdAt, key: cached.cacheKey } : null,
+      });
+    } catch (err) {
+      next(err);
+    }
+  });
+
   router.use(requireUser(ctx.store));
 
   router.post('/windows/compare', async (req, res, next) => {

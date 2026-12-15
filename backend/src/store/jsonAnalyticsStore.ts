@@ -112,6 +112,10 @@ export class JsonAnalyticsStore implements AnalyticsStore {
     return this.data.analyses.find((row) => row.userId === userId && row.id === id);
   }
 
+  async getPublicAnalysis(slug: string): Promise<SavedAnalysis | undefined> {
+    return this.data.analyses.find((row) => row.visibility === 'public' && row.shareSlug === slug);
+  }
+
   async replaceAnalysis(userId: string, id: string, input: SaveAnalysisInput): Promise<SavedAnalysis | undefined> {
     const row = await this.getAnalysis(userId, id);
     if (!row) return undefined;
@@ -165,6 +169,10 @@ export class JsonAnalyticsStore implements AnalyticsStore {
 
   async getStrategy(userId: string, id: string): Promise<SavedStrategy | undefined> {
     return this.data.strategies.find((row) => row.userId === userId && row.id === id);
+  }
+
+  async getPublicStrategy(slug: string): Promise<SavedStrategy | undefined> {
+    return this.data.strategies.find((row) => row.visibility === 'public' && row.shareSlug === slug);
   }
 
   async replaceStrategy(userId: string, id: string, input: SaveStrategyInput): Promise<SavedStrategy | undefined> {

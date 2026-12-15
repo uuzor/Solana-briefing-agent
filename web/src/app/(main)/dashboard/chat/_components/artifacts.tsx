@@ -505,10 +505,17 @@ function BriefCard({ brief }: { readonly brief: Brief }) {
   );
 }
 
-function SavedCard({ title, detail }: { readonly title: string; readonly detail: string }) {
+function SavedCard({ title, detail, href }: { readonly title: string; readonly detail: string; readonly href?: string }) {
   return (
-    <div className="rounded-xl bg-card p-3 text-[12.5px] ring-1 ring-border/70">
-      <span className="font-medium">{title}</span> <span className="text-muted-foreground">{detail}</span>
+    <div className="flex items-center justify-between gap-3 rounded-xl bg-card p-3 text-[12.5px] ring-1 ring-border/70">
+      <div className="min-w-0">
+        <span className="font-medium">{title}</span> <span className="text-muted-foreground">{detail}</span>
+      </div>
+      {href ? (
+        <a href={href} className="inline-flex shrink-0 items-center gap-1 font-medium underline-offset-4 hover:underline">
+          Share <ArrowUpRight className="size-3" />
+        </a>
+      ) : null}
     </div>
   );
 }
@@ -539,10 +546,10 @@ export function Artifact({ output }: { readonly output: ArtifactOutput }) {
     return <BriefCard brief={output.brief} />;
   }
   if (output.kind === "saved_analysis" && output.saved) {
-    return <SavedCard title="Analysis saved" detail={output.saved.name} />;
+    return <SavedCard title="Analysis saved" detail={output.saved.name} href={output.saved.shareSlug ? `/share/${output.saved.shareSlug}` : undefined} />;
   }
   if (output.kind === "saved_strategy" && output.saved) {
-    return <SavedCard title="Strategy saved" detail={output.saved.name} />;
+    return <SavedCard title="Strategy saved" detail={output.saved.name} href={output.saved.shareSlug ? `/share/${output.saved.shareSlug}` : undefined} />;
   }
   if (output.kind === "token" && output.symbol) {
     return (

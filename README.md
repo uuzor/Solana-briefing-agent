@@ -165,6 +165,7 @@ Authenticated:
 - `POST /analytics/strategies/test`
 - `GET /analytics/presets`
 - `GET /analytics/runs/:id`
+- `GET /analytics/share/:slug` — public, read-only saved result
 - `GET|POST /analytics/analyses`, `PATCH|DELETE /analytics/analyses/:id`
 - `GET|POST /analytics/strategies`, `PATCH|DELETE /analytics/strategies/:id`
 - `POST /analytics/strategies/:id/run`
@@ -196,15 +197,15 @@ Working today:
 - Deterministic analytics engine with bootstrap confidence intervals, baselines, and
   data-quality badges.
 - Postgres and JSON storage paths, including an analytics cache and saved analyses/strategies.
+- Public share pages for saved analyses and strategies.
 - Solana mint resolution, including wrapped SOL.
 - Panelo-based dashboard that passes `npm run audit:ui` with zero errors.
 
 Next, in priority order:
 
-1. Public share pages for saved analyses and strategies.
-2. On-chain USDC top-up verification.
-3. More timezones and session presets (Asia, Europe, US).
-4. A two-minute demo video.
+1. On-chain USDC top-up verification.
+2. More timezones and session presets (Asia, Europe, US).
+3. A two-minute demo video.
 
 ## More docs
 
