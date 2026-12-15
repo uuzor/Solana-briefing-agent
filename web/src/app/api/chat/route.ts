@@ -2,6 +2,7 @@ import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { convertToModelMessages, stepCountIs, streamText, tool } from "ai";
 import { z } from "zod";
 
+import type { Proposal } from "@/lib/agent";
 import {
   compareWindows,
   crossWindow,
@@ -55,6 +56,7 @@ Rules:
 - If a request is ambiguous (missing token, missing window, missing side/leverage), ask one short clarifying question instead of guessing.
 - When a result has a warning or a wide confidence interval, say the result is inconclusive in words, not with a made-up number.
 - Do not claim a strategy is profitable. Describe what the test did and point to the baseline and caveats.
+- When a result suggests a useful monitoring action, you may call proposeAlert, proposeBrief, or proposeWatchlistAdd. These only create a proposal; the user approves it. Never say it is already created.
 - Keep answers short: one paragraph, then let the card carry the detail.`;
 
 export async function POST(request: Request) {
@@ -68,6 +70,31 @@ export async function POST(request: Request) {
 
   const body = (await request.json()) as { messages?: unknown };
   const messages = Array.isArray(body.messages) ? body.messages : [];
+  const evidence = new Map<
+    string,
+    { citations: { id: string }[]; token?: { address: string; symbol: string; name: string } }
+  >();
+  const latestEvidence = () => [...evidence.entries()].at(-1);
+  const buildProposal = (
+    kind: Proposal["kind"],
+    title: string,
+    rationale: string,
+    resultId: string | undefined,
+    payload: Proposal["payload"],
+  ): Proposal => {
+    const selected = resultId ? evidence.get(resultId) : latestEvidence()?.[1];
+    if (!selected) throw new Error("No analytics result to cite. Run an analysis first.");
+    const key = resultId && evidence.has(resultId) ? resultId : (latestEvidence()?.[0] ?? "");
+    return {
+      id: crypto.randomUUID(),
+      kind,
+      title: title.slice(0, 120),
+      rationale: rationale.slice(0, 280),
+      evidence: { resultId: key, citationIds: selected.citations.map((citation) => citation.id) },
+      payload,
+      expiresAt: new Date(Date.now() + 24 * 60 * 60_000).toISOString(),
+    } as Proposal;
+  };
   const provider = createOpenRouter({
     apiKey: process.env.OPENROUTER_API_KEY ?? process.env.OPENROUTER ?? "",
   });
@@ -129,6 +156,7 @@ export async function POST(request: Request) {
             },
             apiKey,
           );
+          evidence.set(result.cache.key, { citations: result.citations, token });
           return {
             kind: "window_comparison" as const,
             resultId: result.cache.key,
@@ -169,6 +197,7 @@ export async function POST(request: Request) {
             },
             apiKey,
           );
+          evidence.set(result.cache.key, { citations: result.citations, token });
           return { kind: "cross_window" as const, resultId: result.cache.key, token, result };
         },
       }),
@@ -246,6 +275,7 @@ export async function POST(request: Request) {
             refresh: false,
           };
           const result = await testStrategy(rule, apiKey);
+          evidence.set(result.cache.key, { citations: result.citations, token });
           return { kind: "strategy" as const, resultId: result.cache.key, token, rule, result };
         },
       }),
@@ -255,6 +285,7 @@ export async function POST(request: Request) {
         inputSchema: z.object({}),
         execute: async () => {
           const brief = await getLatestBrief(apiKey);
+          evidence.set(brief.id, { citations: brief.citations });
           return { kind: "brief" as const, brief };
         },
       }),
@@ -284,6 +315,73 @@ export async function POST(request: Request) {
         execute: async ({ name, rule, visibility }) => {
           const saved = await saveStrategy({ name, rule, visibility }, apiKey);
           return { kind: "saved_strategy" as const, saved };
+        },
+      }),
+
+      proposeAlert: tool({
+        description:
+          "Propose creating a price or liquidity alert. This does NOT create it; the user approves the proposal in the UI. Cite an analytics result from this turn.",
+        inputSchema: z.object({
+          title: z.string().min(1).max(120),
+          rationale: z.string().min(1).max(280),
+          resultId: z.string().optional().describe("Result id from a prior analytics tool in this turn"),
+          type: z.enum(["price_above", "price_below", "liquidity_below_usd", "liquidity_drop_pct", "holder_share_above"]),
+          threshold: z.number().optional(),
+        }),
+        execute: async ({ title, rationale, resultId, type, threshold }) => {
+          const selected = resultId ? evidence.get(resultId) : latestEvidence()?.[1];
+          const token = selected?.token;
+          if (!token) throw new Error("No token in this turn; resolve the token first.");
+          if (threshold === undefined) throw new Error("threshold is required for this alert type");
+          const proposal = buildProposal("create_alert", title, rationale, resultId, {
+            network: "solana",
+            address: token.address,
+            symbol: token.symbol,
+            name: token.name,
+            type,
+            threshold,
+            addToWatchlist: true,
+          });
+          return { kind: "proposal" as const, proposal };
+        },
+      }),
+
+      proposeBrief: tool({
+        description:
+          "Propose generating a cited brief. This does NOT create it; the user approves the proposal in the UI.",
+        inputSchema: z.object({
+          title: z.string().min(1).max(120),
+          rationale: z.string().min(1).max(280),
+          resultId: z.string().optional(),
+        }),
+        execute: async ({ title, rationale, resultId }) => {
+          const proposal = buildProposal("create_brief", title, rationale, resultId, {
+            kind: "on_demand",
+            narrate: false,
+          });
+          return { kind: "proposal" as const, proposal };
+        },
+      }),
+
+      proposeWatchlistAdd: tool({
+        description:
+          "Propose adding a token to the watchlist. This does NOT add it; the user approves the proposal in the UI.",
+        inputSchema: z.object({
+          title: z.string().min(1).max(120),
+          rationale: z.string().min(1).max(280),
+          resultId: z.string().optional(),
+        }),
+        execute: async ({ title, rationale, resultId }) => {
+          const selected = resultId ? evidence.get(resultId) : latestEvidence()?.[1];
+          const token = selected?.token;
+          if (!token) throw new Error("No token in this turn; resolve the token first.");
+          const proposal = buildProposal("add_to_watchlist", title, rationale, resultId, {
+            network: "solana",
+            address: token.address,
+            symbol: token.symbol,
+            name: token.name,
+          });
+          return { kind: "proposal" as const, proposal };
         },
       }),
     },

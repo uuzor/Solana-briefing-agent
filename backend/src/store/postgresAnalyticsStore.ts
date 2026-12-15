@@ -10,6 +10,7 @@ import {
   type SavedStrategy,
   shareSlug,
 } from './analyticsStore';
+import type { AgentRun } from '@tail-brief/shared';
 
 function iso(value: unknown): string {
   return value instanceof Date ? value.toISOString() : String(value);
@@ -56,6 +57,28 @@ function mapStrategy(row: Record<string, unknown>): SavedStrategy {
     lastRunAt: row.last_run_at ? iso(row.last_run_at) : null,
     visibility: row.visibility as SavedStrategy['visibility'],
     shareSlug: row.share_slug ? String(row.share_slug) : null,
+    createdAt: iso(row.created_at),
+    updatedAt: iso(row.updated_at),
+  };
+}
+
+function mapAgentRun(row: Record<string, unknown>): AgentRun {
+  return {
+    id: String(row.id),
+    userId: String(row.user_id),
+    prompt: String(row.prompt),
+    status: row.status as AgentRun['status'],
+    prose: String(row.prose ?? ''),
+    ui: row.ui as AgentRun['ui'],
+    proposals: row.proposals as AgentRun['proposals'],
+    steps: row.steps as AgentRun['steps'],
+    citations: row.citations as AgentRun['citations'],
+    toolCalls: Number(row.tool_calls ?? 0),
+    cached: Number(row.cached ?? 0),
+    inputTokens: row.input_tokens === null || row.input_tokens === undefined ? null : Number(row.input_tokens),
+    outputTokens: row.output_tokens === null || row.output_tokens === undefined ? null : Number(row.output_tokens),
+    costUsd: row.cost_usd === null || row.cost_usd === undefined ? null : Number(row.cost_usd),
+    error: row.error ? String(row.error) : null,
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
   };
@@ -278,5 +301,46 @@ export class PostgresAnalyticsStore implements AnalyticsStore {
   async getRun(userId: string, id: string): Promise<AnalyticsRun | undefined> {
     const res = await this.pool.query('SELECT * FROM analytics_runs WHERE user_id = $1 AND id = $2', [userId, id]);
     return res.rowCount ? mapRun(res.rows[0]) : undefined;
+  }
+
+  async saveAgentRun(run: AgentRun): Promise<AgentRun> {
+    await this.pool.query(
+      `INSERT INTO agent_runs
+        (id, user_id, prompt, status, prose, ui, proposals, steps, citations, tool_calls, cached, input_tokens, output_tokens, cost_usd, error, created_at, updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+       ON CONFLICT (id) DO UPDATE SET
+         status = excluded.status, prose = excluded.prose, ui = excluded.ui,
+         proposals = excluded.proposals, steps = excluded.steps, citations = excluded.citations,
+         tool_calls = excluded.tool_calls, cached = excluded.cached,
+         input_tokens = excluded.input_tokens, output_tokens = excluded.output_tokens,
+         cost_usd = excluded.cost_usd, error = excluded.error, updated_at = excluded.updated_at`,
+      [
+        run.id, run.userId, run.prompt, run.status, run.prose,
+        JSON.stringify(run.ui), JSON.stringify(run.proposals), JSON.stringify(run.steps), JSON.stringify(run.citations),
+        run.toolCalls, run.cached, run.inputTokens, run.outputTokens, run.costUsd, run.error,
+        run.createdAt, run.updatedAt,
+      ],
+    );
+    return run;
+  }
+
+  async updateAgentRun(userId: string, id: string, patch: Partial<AgentRun>): Promise<AgentRun | undefined> {
+    const existing = await this.getAgentRun(userId, id);
+    if (!existing) return undefined;
+    const next: AgentRun = { ...existing, ...patch, updatedAt: new Date().toISOString() };
+    return this.saveAgentRun(next);
+  }
+
+  async getAgentRun(userId: string, id: string): Promise<AgentRun | undefined> {
+    const res = await this.pool.query('SELECT * FROM agent_runs WHERE user_id = $1 AND id = $2', [userId, id]);
+    return res.rowCount ? mapAgentRun(res.rows[0]) : undefined;
+  }
+
+  async listAgentRuns(userId: string, limit = 20): Promise<AgentRun[]> {
+    const res = await this.pool.query(
+      'SELECT * FROM agent_runs WHERE user_id = $1 ORDER BY created_at DESC LIMIT $2',
+      [userId, limit],
+    );
+    return res.rows.map(mapAgentRun);
   }
 }

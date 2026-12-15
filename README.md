@@ -31,7 +31,9 @@ the data.
 - “3x long 1h every 16:00 on JUP when 16:00 price < 09:00 price with $1000.”
 - “Show my latest cited brief.”
 
-The agent can save an analysis or a strategy rule after the user asks.
+The agent can save an analysis or a strategy rule after the user asks. It can also propose a
+price alert, a fresh cited brief, or a watchlist add. A proposal never mutates state: the user
+sees the exact request body and approves it in the card.
 
 ## Why this is not a recipe reskin
 
@@ -76,6 +78,8 @@ All displayed market data is attributed **“Data by CoinGecko API.”**
    result.
 4. The result carries a citation, a confidence interval, a baseline, and a data-quality object.
 5. The card renders every number. The model writes connective prose only.
+6. The agent can propose a mutation, but only as a typed proposal with a result id and citation
+   ids. Approval replays the existing endpoint, so the model never gets a write tool.
 
 The backend also caches results by a canonical request hash and an engine version, so repeat
 questions are fast and reproducible. Incomplete days are excluded and counted in the card.
@@ -89,12 +93,19 @@ Next.js chat UI  ──x-api-key──▶  /api/chat (AI SDK v7 + OpenRouter)
                               Express analytics API  ──x-cg-pro-api-key──▶  CoinGecko Pro API
                                       │
                                       ├── Postgres or JSON stores
-                                      └── analytics cache, saved analyses, saved strategies
-```
+                                      ├── analytics cache, saved analyses, saved strategies
+                                      ├── /agent/runs: autonomous tool loop, proposals, run log
+                                      └── alert worker: monitor run + proposal on every trigger
 
-- `packages/shared` — Zod schemas for window, cross-window, and strategy contracts.
-- `backend` — CoinGecko client, analytics engine, cache, stores, billing, workers, docs.
-- `web` — Panelo-based dashboard with a chat surface and artifact cards.
+The chat route is the low-latency path. The Express agent runtime is the durable path: the same
+typed tools, an OpenAI-compatible OpenRouter tool loop, a persisted work log, and a typed UI
+spec. The `/dashboard/agent` page renders that spec through the same Tier-2 card registry. The
+OpenUI language is not required at runtime; the typed spec is the safe fallback described in
+the plan.
+
+- `packages/shared` — Zod schemas for window, cross-window, strategy, proposals, and agent runs.
+- `backend` — CoinGecko client, analytics engine, cache, stores, billing, workers, agent runtime.
+- `web` — Panelo-based dashboard with chat, proposal cards, agent inspector, and React Bits motion.
 
 ## Run locally
 
@@ -142,8 +153,9 @@ curl -sX POST http://localhost:8080/analytics/windows/compare \
 | `COINGECKO_API_KEY` | backend | CoinGecko Pro key; never sent to the browser |
 | `COINGECKO_BASE_URL` | backend | Defaults to `https://pro-api.coingecko.com/api/v3` |
 | `DATABASE_URL` | backend | Postgres; JSON files are used when empty |
-| `OPENROUTER_API_KEY` | web | OpenRouter key for the chat agent |
+| `OPENROUTER_API_KEY` | web + backend | OpenRouter key for the chat agent and `/agent/runs` |
 | `OPENROUTER_CHAT_MODEL` | web | Chat model; defaults to `meta/muse-ember-1.1:free` |
+| `AGENT_MAX_STEPS` | backend | Tool-loop cap; defaults to 6 |
 | `NEXT_PUBLIC_API_URL` | web | Backend base URL |
 | `BILLING_ADMIN_SECRET` | backend | Enables the demo credit-grant route |
 
@@ -166,6 +178,7 @@ Authenticated:
 - `GET /analytics/presets`
 - `GET /analytics/runs/:id`
 - `GET /analytics/share/:slug` — public, read-only saved result
+- `POST /agent/runs`, `GET /agent/runs`, `GET /agent/runs/:id`
 - `GET|POST /analytics/analyses`, `PATCH|DELETE /analytics/analyses/:id`
 - `GET|POST /analytics/strategies`, `PATCH|DELETE /analytics/strategies/:id`
 - `POST /analytics/strategies/:id/run`
@@ -193,6 +206,10 @@ idempotency, token resolution, and the analytics engine (`compareWindows`, `runS
 Working today:
 
 - Chat surface with an AI SDK v7 agent and typed tools.
+- Autonomous `/agent/runs` tool loop with a persisted work log, citations, and proposals.
+- Inline proposal cards for alerts, briefs, and watchlist adds. Nothing changes until approval.
+- Alert worker creates a monitor run and a brief proposal on every trigger.
+- Agent inspector at `/dashboard/agent` and React Bits motion in the chat surface.
 - Window comparison, cross-window conditional analysis, and spot strategy backtests.
 - Deterministic analytics engine with bootstrap confidence intervals, baselines, and
   data-quality badges.

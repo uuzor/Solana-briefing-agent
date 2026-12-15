@@ -16,6 +16,11 @@ export const config = {
   port: intEnv('PORT', 8080),
   coingeckoApiKey: process.env.COINGECKO_API_KEY ?? '',
   coingeckoBaseUrl: process.env.COINGECKO_BASE_URL ?? 'https://pro-api.coingecko.com/api/v3',
+  openrouterApiKey: process.env.OPENROUTER_API_KEY ?? process.env.OPENROUTER ?? '',
+  openrouterBaseUrl: process.env.OPENROUTER_BASE_URL ?? 'https://openrouter.ai/api/v1',
+  openrouterModel:
+    process.env.OPENROUTER_CHAT_MODEL ?? process.env.OPENROUTER_MODEL ?? 'meta/muse-ember-1.1:free',
+  agentMaxSteps: intEnv('AGENT_MAX_STEPS', 6),
   pollIntervalMs: intEnv('POLL_INTERVAL_MS', 30_000),
   alertCooldownMs: intEnv('ALERT_COOLDOWN_MS', 15 * 60_000),
   walletRefreshIntervalMs: intEnv('WALLET_REFRESH_INTERVAL_MS', 3 * 60_000),

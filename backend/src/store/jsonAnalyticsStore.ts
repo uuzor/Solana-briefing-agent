@@ -13,6 +13,7 @@ import {
   type SavedStrategy,
   shareSlug,
 } from './analyticsStore';
+import type { AgentRun } from '@tail-brief/shared';
 
 interface AnalyticsFile {
   version: 1;
@@ -20,6 +21,7 @@ interface AnalyticsFile {
   analyses: SavedAnalysis[];
   strategies: SavedStrategy[];
   runs: AnalyticsRun[];
+  agentRuns: AgentRun[];
 }
 
 function read(file: string): AnalyticsFile {
@@ -29,7 +31,7 @@ function read(file: string): AnalyticsFile {
     if ((err as NodeJS.ErrnoException).code !== 'ENOENT') {
       logger.warn('analytics.file_load_failed', { file, error: String(err) });
     }
-    return { version: 1, cache: {}, analyses: [], strategies: [], runs: [] };
+    return { version: 1, cache: {}, analyses: [], strategies: [], runs: [], agentRuns: [] };
   }
 }
 
@@ -215,5 +217,31 @@ export class JsonAnalyticsStore implements AnalyticsStore {
 
   async getRun(userId: string, id: string): Promise<AnalyticsRun | undefined> {
     return this.data.runs.find((run) => run.userId === userId && run.id === id);
+  }
+
+  async saveAgentRun(run: AgentRun): Promise<AgentRun> {
+    this.data.agentRuns = this.data.agentRuns.filter((row) => row.id !== run.id);
+    this.data.agentRuns.push(run);
+    this.write();
+    return run;
+  }
+
+  async updateAgentRun(userId: string, id: string, patch: Partial<AgentRun>): Promise<AgentRun | undefined> {
+    const row = this.data.agentRuns.find((item) => item.userId === userId && item.id === id);
+    if (!row) return undefined;
+    Object.assign(row, patch, { updatedAt: new Date().toISOString() });
+    this.write();
+    return row;
+  }
+
+  async getAgentRun(userId: string, id: string): Promise<AgentRun | undefined> {
+    return this.data.agentRuns.find((item) => item.userId === userId && item.id === id);
+  }
+
+  async listAgentRuns(userId: string, limit = 20): Promise<AgentRun[]> {
+    return this.data.agentRuns
+      .filter((item) => item.userId === userId)
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+      .slice(0, limit);
   }
 }

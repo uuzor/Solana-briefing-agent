@@ -1,4 +1,4 @@
-import type { AnalyticsCacheMeta, Timeframe } from '@tail-brief/shared';
+import type { AgentRun, AnalyticsCacheMeta, Timeframe } from '@tail-brief/shared';
 
 export type AnalyticsKind = 'window_compare' | 'cross' | 'strategy';
 
@@ -87,6 +87,10 @@ export interface AnalyticsStore {
   markStrategyRun(userId: string, id: string, resultId: string, runAt: string): Promise<SavedStrategy | undefined>;
   recordRun(run: AnalyticsRun): Promise<void>;
   getRun(userId: string, id: string): Promise<AnalyticsRun | undefined>;
+  saveAgentRun(run: AgentRun): Promise<AgentRun>;
+  updateAgentRun(userId: string, id: string, patch: Partial<AgentRun>): Promise<AgentRun | undefined>;
+  getAgentRun(userId: string, id: string): Promise<AgentRun | undefined>;
+  listAgentRuns(userId: string, limit?: number): Promise<AgentRun[]>;
 }
 
 export function cacheMeta(row: CachedAnalyticsRow | undefined, key: string, state: AnalyticsCacheMeta['state']): AnalyticsCacheMeta {

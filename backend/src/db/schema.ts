@@ -380,4 +380,25 @@ CREATE TABLE IF NOT EXISTS analytics_runs (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS analytics_runs_user_idx ON analytics_runs(user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS agent_runs (
+  id uuid PRIMARY KEY,
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  prompt text NOT NULL,
+  status text NOT NULL,
+  prose text NOT NULL DEFAULT '',
+  ui jsonb NOT NULL DEFAULT '{"version":"coindaytime.ui.v1","nodes":[]}'::jsonb,
+  proposals jsonb NOT NULL DEFAULT '[]'::jsonb,
+  steps jsonb NOT NULL DEFAULT '[]'::jsonb,
+  citations jsonb NOT NULL DEFAULT '[]'::jsonb,
+  tool_calls integer NOT NULL DEFAULT 0,
+  cached integer NOT NULL DEFAULT 0,
+  input_tokens integer,
+  output_tokens integer,
+  cost_usd numeric,
+  error text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS agent_runs_user_idx ON agent_runs(user_id, created_at DESC);
 `;

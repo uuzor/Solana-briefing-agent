@@ -19,13 +19,11 @@ export function alertsRouter(ctx: AppContext): Router {
       if (!deviceToken) {
         const primary = await ctx.store.getPrimaryDevice(req.user!.id);
         if (!primary) {
-          throw new AppError(
-            400,
-            'No device registered; call POST /devices or include deviceToken',
-            'no_device',
-          );
+          deviceToken = `web-${req.user!.id}`;
+          await ctx.store.upsertDevice(req.user!.id, deviceToken, 'web');
+        } else {
+          deviceToken = primary.token;
         }
-        deviceToken = primary.token;
       } else {
         const owner = await ctx.store.findDeviceOwner(deviceToken);
         if (owner && owner !== req.user!.id) {

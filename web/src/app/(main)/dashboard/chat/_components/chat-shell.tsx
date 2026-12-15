@@ -7,6 +7,9 @@ import { ArrowUp, Sparkle } from "@keyline-icons/react";
 import { DefaultChatTransport } from "ai";
 
 import { primaryButton, tag } from "@/app/(main)/dashboard/_components/page-chrome";
+import AnimatedContent from "@/components/AnimatedContent";
+import AnimatedList, { AnimatedItem } from "@/components/AnimatedList";
+import BlurText from "@/components/BlurText";
 import ShinyText from "@/components/ShinyText";
 import { ensureUser } from "@/lib/tailbrief";
 
@@ -116,7 +119,7 @@ export function ChatShell() {
               <span>Ask a time question</span>
             </div>
             <h2 className="mt-3 max-w-2xl font-semibold text-[26px] leading-8 tracking-tight">
-              See what time does to price.
+              <BlurText text="See what time does to price." />
             </h2>
             <p className="mt-2 max-w-2xl text-[14px] text-foreground/70 leading-6">
               Compare two time-of-day windows, test a conditional rule, and get a cited card with a confidence range,
@@ -142,11 +145,12 @@ export function ChatShell() {
           </section>
         ) : null}
 
+        <AnimatedList className="space-y-4">
         {messages.map((message) => {
           const parts = message.parts ?? [];
           const tools = parts.map(toolPart).filter((part): part is ToolPart => part !== null);
           return (
-            <div key={message.id} className="space-y-2">
+            <AnimatedItem key={message.id} className="space-y-2">
               {message.role === "user" ? (
                 <div className="ms-auto max-w-[85%] rounded-xl bg-foreground px-3.5 py-2.5 text-[13px] text-background">
                   {parts.map((part, index) => (part.type === "text" ? <p key={index}>{part.text}</p> : null))}
@@ -170,14 +174,19 @@ export function ChatShell() {
                         </div>
                       );
                     }
-                    return <Artifact key={index} output={tool.output as ArtifactOutput} />;
+                    return (
+                      <AnimatedContent key={index}>
+                        <Artifact output={tool.output as ArtifactOutput} />
+                      </AnimatedContent>
+                    );
                   })}
                   <ToolTrace parts={tools} />
                 </div>
               )}
-            </div>
+            </AnimatedItem>
           );
         })}
+        </AnimatedList>
 
         {busy ? (
           <div className="flex items-center gap-2 text-[12px] text-muted-foreground">

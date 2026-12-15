@@ -43,6 +43,12 @@ export const workspaceNav: WorkspaceItem[] = [
     icon: Sparkle,
   },
   {
+    id: "agent",
+    title: "Agent runs",
+    url: "/dashboard/agent",
+    icon: Sparkle,
+  },
+  {
     id: "search",
     title: "Search",
     url: "/dashboard/search",

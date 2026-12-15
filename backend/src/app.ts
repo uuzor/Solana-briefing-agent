@@ -7,6 +7,7 @@ import { config } from './config';
 import type { AppContext } from './context';
 import { AppError } from './lib/errors';
 import { logger } from './lib/logger';
+import { agentRouter } from './routes/agent';
 import { alertsRouter } from './routes/alerts';
 import { analyticsRouter } from './routes/analytics';
 import { billingRouter } from './routes/billing';
@@ -54,6 +55,7 @@ export function createApp(ctx: AppContext) {
   app.use('/token', tokenRouter(ctx));
   app.use('/briefs', briefsRouter(ctx));
   app.use('/analytics', analyticsRouter(ctx));
+  app.use('/agent', agentRouter(ctx));
   app.use('/billing', billingRouter(ctx));
   app.use('/users', usersRouter(ctx));
   app.use('/watchlist', watchlistRouter(ctx));

@@ -27,6 +27,9 @@ import type {
   WindowComparisonResult,
 } from "@/lib/analytics";
 import type { Brief, SearchResponse } from "@/lib/tailbrief";
+import type { Proposal } from "@/lib/agent";
+
+import { ProposalCard } from "./proposal-card";
 
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 });
 const compactUsd = new Intl.NumberFormat("en-US", {
@@ -525,6 +528,7 @@ export type ArtifactOutput = {
   result?: unknown;
   brief?: Brief;
   saved?: { id: string; name: string; shareSlug?: string | null };
+  proposal?: Proposal;
   symbol?: string;
   address?: string;
 };
@@ -544,6 +548,9 @@ export function Artifact({ output }: { readonly output: ArtifactOutput }) {
   }
   if (output.kind === "brief" && output.brief) {
     return <BriefCard brief={output.brief} />;
+  }
+  if (output.kind === "proposal" && output.proposal) {
+    return <ProposalCard proposal={output.proposal} />;
   }
   if (output.kind === "saved_analysis" && output.saved) {
     return <SavedCard title="Analysis saved" detail={output.saved.name} href={output.saved.shareSlug ? `/share/${output.saved.shareSlug}` : undefined} />;

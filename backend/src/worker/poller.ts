@@ -2,6 +2,7 @@ import type { AppContext } from '../context';
 import { config } from '../config';
 import { logger } from '../lib/logger';
 import { buildSnapshot, evaluateAlert } from '../services/alerts';
+import { recordMonitorRun } from '../services/agent/monitor';
 import type { Alert } from '../store/types';
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -64,11 +65,19 @@ async function runOnce(ctx: AppContext): Promise<void> {
           continue;
         }
 
+        let runId: string | undefined;
+        try {
+          const run = await recordMonitorRun(ctx, alert, current, result);
+          runId = run.id;
+        } catch (err) {
+          logger.warn('monitor.proposal_failed', { id: alert.id, error: err instanceof Error ? err.message : String(err) });
+        }
+
         const sent = await ctx.fcm.send({
           token: alert.deviceToken,
           title: result.title ?? 'Alert',
           body: result.body ?? '',
-          data: { alertId: alert.id, address, network, type: alert.type },
+          data: { alertId: alert.id, address, network, type: alert.type, runId: runId ?? '' },
         });
 
         if (sent.ok) {

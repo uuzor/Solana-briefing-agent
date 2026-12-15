@@ -1825,6 +1825,41 @@ const ENDPOINTS: EndpointDoc[] = [
       error(402, 'insufficient_credits', 'Balance is lower than the requested credits'),
     ],
   },
+  {
+    method: 'POST',
+    path: '/agent/runs',
+    summary: 'Run the autonomous time-of-day analyst',
+    description:
+      'Runs an OpenRouter tool loop over the same typed analytics tools. Every result is persisted with its citations, steps, and proposals. Proposals do not mutate state; approve them by replaying the existing alerts, briefs, or watchlist endpoints.',
+    auth: true,
+    body: bodyDoc(
+      [str('prompt', 'Natural-language question or task'), obj('context', 'Optional caller context', [], { required: false })],
+      { prompt: 'Compare JUP 04:00-09:00 vs 18:00-21:00 over 30 days and propose a watchlist add.' },
+    ),
+    responses: [
+      response(201, 'Completed agent run', [
+        str('id', 'Run id'),
+        str('status', 'running | succeeded | failed'),
+        str('prose', 'Short connective prose; cards carry the numbers'),
+        obj('ui', 'Typed UI spec', [
+          str('version', 'coindaytime.ui.v1'),
+          arr('nodes', 'Artifact, proposal, text, and trace nodes', 'object'),
+        ]),
+        arr('proposals', 'Typed proposals awaiting approval', 'object'),
+        arr('steps', 'Tool work log', 'object'),
+      ]),
+    ],
+    errors: [...authErrors, validationError, error(503, 'agent_unconfigured', 'OPENROUTER is missing')],
+  },
+  {
+    method: 'GET',
+    path: '/agent/runs',
+    summary: 'List recent agent runs',
+    auth: true,
+    queryParams: [queryParam('limit', 'number', 'Page size', { default: 20 })],
+    responses: [response(200, 'Recent runs', [arr('items', 'Agent runs', 'object')])],
+    errors: [...authErrors, validationError],
+  },
 ];
 
 export function buildApiCatalog(baseUrl: string): ApiCatalog {
