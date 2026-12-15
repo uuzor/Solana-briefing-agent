@@ -224,6 +224,48 @@ Next, in priority order:
 2. More timezones and session presets (Asia, Europe, US).
 3. A two-minute demo video.
 
+## Hackathon submission answers
+
+**Link to your submission:** https://tail-brief-web.vercel.app/ — live product. Replace this with the final Superteam Earn submission URL after submitting.
+
+**Tweet link:** TBD — add the public X post URL after posting.
+
+**Public GitHub repository:** https://github.com/uuzor/Solana-briefing-agent
+
+**Demo video:** TBD — add a public YouTube, Loom, or X link, three minutes maximum.
+
+**Project name and one-line pitch:** CoinDayTime — See what time does to price. A chat-first AI agent that answers time-of-day questions about Solana tokens with deterministic, cited analytics.
+
+**Team members' X handles:** TBD — add before submitting.
+
+### What role does CoinGecko API play in your project?
+
+CoinGecko API is the only market-data source. The agent resolves Solana mints through CoinGecko onchain token metadata and pulls hourly OHLCV candles for every window comparison, conditional rule, and strategy backtest. Each result stores the exact endpoint, request parameters, fetch time, and source URL; briefs also keep a response hash. That lets every number in the UI link back to the CoinGecko call that produced it. The app uses the Analyst/pro API for Solana token metadata, onchain token prices, pool data, wallet balances and PnL, and onchain OHLCV. The analytics engine buckets those candles by timezone, computes confidence intervals and baselines, and caches deterministic results. The UI shows “Data by CoinGecko API” wherever market data appears.
+
+### How does your project use Solana?
+
+- Resolves Solana SPL mints, including wrapped SOL, to CoinGecko token IDs.
+- Runs every comparison and backtest on Solana token pairs and onchain pool candles.
+- Tracks Solana wallet addresses and includes their balances, PnL, and trades in cited briefs.
+- Proposes Solana-native actions — watchlist adds, price alerts, and fresh briefs — that only execute after the user approves the exact request body.
+- Defaults the demo to JUP, BONK, SOL, and USDC on Solana.
+- Next step: USDC top-ups and onchain subscription settlement.
+
+### Any feedback on building with CoinGecko API?
+
+**What worked well:** the Analyst plan and onchain endpoints cover both major assets and long-tail Solana tokens; hourly OHLCV range data is reliable enough for deterministic backtests; the `x-cg-pro-api-key` header is simple; the docs and Agent Skill made the first call fast.
+
+**What was harder:** onchain and coin endpoints use different response shapes; long OHLCV ranges need pagination and limit handling; rate-limit and cache behavior are not always obvious; metadata for brand-new Solana mints can lag. A typed OpenAPI schema or a unified “token → candles” endpoint would remove most of the glue code.
+
+### Anything else?
+
+- Live app: https://tail-brief-web.vercel.app/
+- API health: https://tail-brief-api.vercel.app/health
+- API catalog: https://tail-brief-api.vercel.app/endpoints
+- Architecture: Next.js 16 chat UI, Express API, Postgres/Neon, typed Zod contracts in `packages/shared`, and an OpenRouter tool loop.
+- Tests: 27 shared tests, 17 backend tests, web typecheck and production build pass.
+- The model never writes the numbers. The backend computes them; the UI renders typed artifacts; every card keeps its citation.
+
 ## More docs
 
 - [Product idea](docs/IDEA.md)
