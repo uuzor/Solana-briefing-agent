@@ -15,7 +15,6 @@ import {
   MoreHorizontal,
   PanelLeft,
   Plus,
-  Search,
   Sun,
   X,
 } from "@keyline-icons/react";
@@ -533,11 +532,49 @@ function LaunchCard() {
 
 /* ------------------------------------------------------------------ panel */
 
+function PanelFooter() {
+  const [mode, setMode] = useSetting("mode");
+  const dark = mode === "dark";
+  return (
+    <div className="flex shrink-0 items-center justify-between border-border/70 border-t px-3 py-2">
+      <Tip label={dark ? "Light mode" : "Dark mode"}>
+        <button
+          type="button"
+          aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
+          onClick={() => setMode(dark ? "light" : "dark")}
+          className={cn(iconButton, "size-8 [&_svg]:size-4", focusRing)}
+        >
+          {dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+        </button>
+      </Tip>
+      <DropdownMenu>
+        <DropdownMenuTrigger aria-label={`Account: ${ME.name}`} className={cn("rounded-[8px]", focusRing)}>
+          <Face person={ME} className="size-7 rounded-[8px]" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent side="top" align="start" className="w-56">
+          <DropdownMenuGroup>
+            <DropdownMenuLabel className="font-normal">
+              <span className="block font-medium text-[13px] text-foreground">{ME.name}</span>
+              <span className="block text-[12px] text-muted-foreground">{ME.email}</span>
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem className="gap-2.5 text-[13px]">
+              <LogOut aria-hidden="true" />
+              Sign out
+            </DropdownMenuItem>
+          </DropdownMenuGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+}
+
 function Panel({
   search,
   collapsed,
   onNavigate,
   onClose,
+  collapsible = true,
   list,
   setList,
 }: {
@@ -545,6 +582,7 @@ function Panel({
   readonly collapsed: boolean;
   readonly onNavigate?: () => void;
   readonly onClose?: () => void;
+  readonly collapsible?: boolean;
   readonly list: Account[];
   readonly setList: (update: (list: Account[]) => Account[]) => void;
 }) {
@@ -571,7 +609,7 @@ function Panel({
     <div
       className={cn(
         "flex min-h-0 shrink-0 flex-col transition-[width] duration-200 ease-out motion-reduce:transition-none",
-        collapsed ? "w-[52px]" : "w-full xl:w-[220px]",
+        collapsed ? "w-[52px]" : "w-full",
       )}
     >
       {/* Header: workspace switcher and the fold toggle */}
@@ -634,7 +672,7 @@ function Panel({
           >
             <X aria-hidden="true" />
           </button>
-        ) : (
+        ) : collapsible ? (
           <Tip label={collapsed ? "Expand sidebar · [" : "Collapse sidebar · ["}>
             <button
               type="button"
@@ -650,7 +688,7 @@ function Panel({
               <PanelLeft className="size-4" aria-hidden="true" />
             </button>
           </Tip>
-        )}
+        ) : null}
       </div>
 
       {/* Command */}
@@ -823,6 +861,7 @@ function Panel({
       </div>
 
       {!collapsed ? <LaunchCard /> : null}
+      {!collapsed ? <PanelFooter /> : null}
     </div>
   );
 }
@@ -830,121 +869,6 @@ function Panel({
 /* ------------------------------------------------------------------- rail */
 
 const RAIL = [overview, ...workspaceNav];
-
-function Rail({ search }: { readonly search: string }) {
-  const { setCommandOpen, setNotificationsOpen, setNavOpen, unread } = useShell();
-  const { isPage } = useLocation(search);
-  const [mode, setMode] = useSetting("mode");
-  const dark = mode === "dark";
-
-  return (
-    <nav
-      aria-label="Spaces"
-      className="flex w-[52px] shrink-0 flex-col items-center border-border/70 border-e bg-foreground/[0.025]"
-    >
-      <div className="grid h-[52px] w-full shrink-0 place-items-center border-border/70 border-b">
-        <Tip label="CoinDayTime">
-          <Link
-            href={overview.url}
-            aria-label="CoinDayTime home"
-            className={cn("grid size-8 place-items-center rounded-[9px] bg-foreground text-background", focusRing)}
-          >
-            <PaneloMark className="size-[18px]" />
-          </Link>
-        </Tip>
-      </div>
-      <ul className="mt-2 flex flex-col items-center gap-1">
-        <li className="xl:hidden">
-          <Tip label="Open sidebar">
-            <button
-              type="button"
-              aria-label="Open sidebar"
-              onClick={() => setNavOpen(true)}
-              className={cn(iconButton, focusRing)}
-            >
-              <PanelLeft aria-hidden="true" />
-            </button>
-          </Tip>
-        </li>
-        <li>
-          <Tip label="Search · ⌘K">
-            <button
-              type="button"
-              aria-label="Search"
-              onClick={() => setCommandOpen(true)}
-              className={cn(iconButton, focusRing)}
-            >
-              <Search aria-hidden="true" />
-            </button>
-          </Tip>
-        </li>
-        <li>
-          <Tip label="Notifications">
-            <button
-              type="button"
-              aria-label={unread.size ? `Notifications, ${unread.size} unread` : "Notifications"}
-              onClick={() => setNotificationsOpen(true)}
-              className={cn(iconButton, "relative", focusRing)}
-            >
-              <Bell aria-hidden="true" />
-              {unread.size ? (
-                <span aria-hidden="true" className="absolute end-2 top-2 size-1.5 rounded-full bg-destructive" />
-              ) : null}
-            </button>
-          </Tip>
-        </li>
-        <li aria-hidden="true" className="my-1 h-px w-6 bg-border/70" />
-        {RAIL.map((item) => {
-          const on = isPage(item.url);
-          return (
-            <li key={item.id}>
-              <Tip label={item.title}>
-                <Link
-                  href={item.url}
-                  aria-label={item.title}
-                  aria-current={on ? "page" : undefined}
-                  className={cn(iconButton, on && "bg-foreground/[0.08] text-foreground", focusRing)}
-                >
-                  <item.icon aria-hidden="true" />
-                </Link>
-              </Tip>
-            </li>
-          );
-        })}
-      </ul>
-      <div className="mt-auto flex flex-col items-center gap-1 pb-3">
-        <Tip label={dark ? "Light mode" : "Dark mode"}>
-          <button
-            type="button"
-            aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
-            onClick={() => setMode(dark ? "light" : "dark")}
-            className={cn(iconButton, focusRing)}
-          >
-            {dark ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
-          </button>
-        </Tip>
-        <DropdownMenu>
-          <DropdownMenuTrigger aria-label={`Account: ${ME.name}`} className={cn("mt-1 rounded-[8px]", focusRing)}>
-            <Face person={ME} className="size-7 rounded-[8px]" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent side="right" align="end" className="w-56">
-            <DropdownMenuGroup>
-              <DropdownMenuLabel className="font-normal">
-                <span className="block font-medium text-[13px] text-foreground">{ME.name}</span>
-                <span className="block text-[12px] text-muted-foreground">{ME.email}</span>
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem className="gap-2.5 text-[13px]">
-                <LogOut aria-hidden="true" />
-                Sign out
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-    </nav>
-  );
-}
 
 /* ------------------------------------------------------------- composition */
 
@@ -1034,20 +958,9 @@ function DesktopSidebar() {
       </Suspense>
       <aside
         aria-label="CoinDayTime navigation"
-        className="m-2.5 me-0 hidden shrink-0 select-none overflow-hidden rounded-2xl bg-card shadow-xs ring-1 ring-border/70 lg:flex"
+        className="m-2.5 me-0 hidden w-[232px] shrink-0 select-none overflow-hidden rounded-2xl bg-card shadow-xs ring-1 ring-border/70 lg:flex"
       >
-        <Rail search={search} />
-        {/*
-          Laptops (lg–xl) keep only the rail; the panel opens as a drawer from the rail's first button.
-          From xl both panel shapes are rendered and the <html> preference picks one in CSS, so a
-          folded panel is folded from the first paint, with no flash and no server round trip.
-        */}
-        <div className="hidden xl:flex xl:in-data-[sidebar-panel=collapsed]:hidden">
-          <Panel search={search} collapsed={false} list={list} setList={setList} />
-        </div>
-        <div className="hidden xl:in-data-[sidebar-panel=collapsed]:flex">
-          <Panel search={search} collapsed list={list} setList={setList} />
-        </div>
+        <Panel search={search} collapsed={false} collapsible={false} list={list} setList={setList} />
       </aside>
       <MobileSidebar search={search} list={list} setList={setList} />
       <CommandMenu open={commandOpen} onOpenChange={setCommandOpen} actions={commands} />

@@ -5,8 +5,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import { ArrowUp, Sparkle } from "@keyline-icons/react";
 import { DefaultChatTransport } from "ai";
+import { cn } from "cn";
 
-import { primaryButton, tag } from "@/app/(main)/dashboard/_components/page-chrome";
+import { focusRing, tag } from "@/app/(main)/dashboard/_components/page-chrome";
 import AnimatedContent from "@/components/AnimatedContent";
 import AnimatedList, { AnimatedItem } from "@/components/AnimatedList";
 import BlurText from "@/components/BlurText";
@@ -40,6 +41,13 @@ function toolName(part: ToolPart): string {
   return part.type.slice(5);
 }
 
+function textOf(message: { parts?: Array<{ type: string; text?: string }> }): string {
+  return (message.parts ?? [])
+    .filter((part) => part.type === "text")
+    .map((part) => part.text ?? "")
+    .join("");
+}
+
 function ToolTrace({ parts }: { readonly parts: ToolPart[] }) {
   if (parts.length === 0) return null;
   return (
@@ -55,6 +63,116 @@ function ToolTrace({ parts }: { readonly parts: ToolPart[] }) {
         );
       })}
     </div>
+  );
+}
+
+function AgentAvatar({ className }: { readonly className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn(
+        "grid size-8 shrink-0 place-items-center rounded-xl bg-foreground text-background shadow-sm",
+        className,
+      )}
+    >
+      <Sparkle className="size-4" />
+    </span>
+  );
+}
+
+function Suggestion({
+  children,
+  onClick,
+  disabled,
+}: {
+  readonly children: string;
+  readonly onClick: () => void;
+  readonly disabled: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className={cn(
+        "max-w-full rounded-full border border-border/70 bg-card px-3 py-1.5 text-[11.5px] text-foreground/70 shadow-[0_1px_1px_rgb(0_0_0/0.03)] transition-[background-color,border-color,color,translate] duration-150 hover:-translate-y-0.5 hover:border-border hover:bg-foreground/[0.035] hover:text-foreground disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none",
+        focusRing,
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function Composer({
+  value,
+  onChange,
+  onSend,
+  disabled,
+  busy,
+  placeholder,
+}: {
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+  readonly onSend: () => void;
+  readonly disabled: boolean;
+  readonly busy: boolean;
+  readonly placeholder: string;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "0px";
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, [value]);
+
+  return (
+    <form
+      className="rounded-2xl bg-card p-2 shadow-[0_1px_2px_rgb(0_0_0/0.04),0_16px_40px_-24px_rgb(0_0_0/0.24)] ring-1 ring-border/80 transition-shadow focus-within:shadow-[0_1px_2px_rgb(0_0_0/0.04),0_20px_50px_-24px_rgb(0_0_0/0.3)] focus-within:ring-2 focus-within:ring-ring/50"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSend();
+      }}
+    >
+      <textarea
+        ref={ref}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
+            onSend();
+          }
+        }}
+        rows={1}
+        placeholder={placeholder}
+        disabled={disabled}
+        className="max-h-40 min-h-[52px] w-full resize-none bg-transparent px-3 pt-2 text-[14px] leading-6 outline-none placeholder:text-muted-foreground/70 disabled:opacity-50"
+      />
+      <div className="flex items-center justify-between gap-2 px-1 pb-0.5">
+        <div className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+          <span className="hidden sm:inline">Enter to send</span>
+          <span aria-hidden="true" className="hidden text-muted-foreground/40 sm:inline">
+            ·
+          </span>
+          <span className="hidden sm:inline">Shift+Enter for a new line</span>
+          <span className="sm:hidden">CoinGecko OHLCV</span>
+        </div>
+        <button
+          type="submit"
+          disabled={disabled || busy || !value.trim()}
+          aria-label="Send message"
+          className={cn(
+            "grid size-9 shrink-0 place-items-center rounded-xl bg-foreground text-background transition-[opacity,scale] duration-150 hover:opacity-85 active:scale-[0.94] disabled:opacity-25 motion-reduce:transition-none",
+            focusRing,
+          )}
+        >
+          <ArrowUp className="size-4" />
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -89,10 +207,12 @@ export function ChatShell() {
 
   const { messages, sendMessage, status, error } = useChat({ transport });
   const busy = status === "submitted" || status === "streaming";
+  const empty = messages.length === 0;
 
   useEffect(() => {
+    if (messages.length === 0) return;
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, []);
+  }, [messages.length, busy]);
 
   const send = async (text: string) => {
     const value = text.trim();
@@ -102,136 +222,179 @@ export function ChatShell() {
   };
 
   return (
-    <div className="flex min-h-[calc(100dvh-9rem)] flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
-          <span className={tag}>CoinDayTime</span>
-          <span>time-of-day analytics on CoinGecko OHLCV</span>
+    <div className="flex h-full min-h-0 flex-col bg-background">
+      <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-border/60 border-b px-4 sm:px-6">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <AgentAvatar />
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-[13.5px]">CoinDayTime</span>
+              <span className="rounded-full bg-foreground/[0.055] px-1.5 py-0.5 font-medium text-[10px] text-tone-green-fg">
+                Live
+              </span>
+            </div>
+            <p className="truncate text-[11px] text-muted-foreground">Time-of-day analytics on CoinGecko OHLCV</p>
+          </div>
         </div>
-        <span className="text-[11.5px] text-muted-foreground">Data by CoinGecko API</span>
-      </div>
+        <span className={cn(tag, "hidden sm:inline-flex")}>Data by CoinGecko API</span>
+      </header>
 
-      <div className="flex-1 space-y-4">
-        {messages.length === 0 ? (
-          <section className="rounded-xl bg-card p-6 ring-1 ring-border/70">
-            <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
-              <Sparkle className="size-3.5" />
-              <span>Ask a time question</span>
+      <div className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        {empty ? (
+          <div className="relative flex min-h-full flex-col items-center justify-center px-4 py-10 text-center">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_15%,var(--accent),transparent_58%)] opacity-60"
+            />
+            <div className="relative">
+              <div className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-card/80 px-3 py-1 text-[11px] text-muted-foreground shadow-[0_1px_1px_rgb(0_0_0/0.03)] backdrop-blur">
+                <span className="relative flex size-1.5">
+                  <span className="absolute inline-flex size-full animate-ping rounded-full bg-tone-green-solid opacity-50 motion-reduce:animate-none" />
+                  <span className="relative inline-flex size-1.5 rounded-full bg-tone-green-solid" />
+                </span>
+                Agent online · cited CoinGecko data
+              </div>
+              <h1 className="mt-5 max-w-2xl text-balance font-semibold text-[32px] leading-[1.08] tracking-[-0.035em] sm:text-[44px]">
+                <BlurText text="See what time does to price." />
+              </h1>
+              <p className="mx-auto mt-4 max-w-xl text-balance text-[13.5px] text-foreground/60 leading-6 sm:text-[14px]">
+                Ask about a token, a time window, or a rule. CoinDayTime resolves the Solana mint, runs the math on
+                CoinGecko candles, and answers with a cited card — not an opinion.
+              </p>
+              <div className="mt-6 flex flex-wrap justify-center gap-1.5">
+                <span className={tag}>Window compare</span>
+                <span className={tag}>Strategy backtest</span>
+                <span className={tag}>Cross-window</span>
+                <span className={tag}>Wallet brief</span>
+              </div>
             </div>
-            <h2 className="mt-3 max-w-2xl font-semibold text-[26px] leading-8 tracking-tight">
-              <BlurText text="See what time does to price." />
-            </h2>
-            <p className="mt-2 max-w-2xl text-[14px] text-foreground/70 leading-6">
-              Compare two time-of-day windows, test a conditional rule, and get a cited card with a confidence range,
-              a baseline, and an honest data-quality badge. The model picks the analysis; the backend does the math.
-            </p>
-            <div className="mt-5 grid gap-2 sm:grid-cols-2">
-              {EXAMPLES.map((example) => (
-                <button
-                  key={example}
-                  type="button"
-                  onClick={() => void send(example)}
-                  disabled={!apiKey || busy}
-                  className="rounded-lg bg-foreground/[0.035] px-3 py-2.5 text-left text-[13px] text-foreground/80 transition-[background-color,color] hover:bg-foreground/[0.06] hover:text-foreground disabled:opacity-50"
-                >
-                  {example}
-                </button>
-              ))}
-            </div>
-            {setupError ? <p className="mt-4 text-[12px] text-tone-red-fg">{setupError}</p> : null}
-            {!apiKey && !setupError ? (
-              <p className="mt-4 text-[12px] text-muted-foreground">Connecting demo wallet…</p>
+          </div>
+        ) : (
+          <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6">
+            <AnimatedList className="space-y-7" aria-live="polite">
+              {messages.map((message) => {
+                const parts = message.parts ?? [];
+                const tools = parts.map(toolPart).filter((part): part is ToolPart => part !== null);
+                if (message.role === "user") {
+                  return (
+                    <AnimatedItem key={message.id} className="flex justify-end">
+                      <div className="max-w-[85%] rounded-2xl rounded-br-md bg-foreground px-4 py-2.5 text-[13.5px] text-background shadow-sm">
+                        <p className="whitespace-pre-wrap">{textOf(message)}</p>
+                      </div>
+                    </AnimatedItem>
+                  );
+                }
+                return (
+                  <AnimatedItem key={message.id} className="flex gap-3">
+                    <AgentAvatar className="mt-0.5" />
+                    <div className="min-w-0 flex-1 space-y-3">
+                      <div className="flex items-center gap-2 text-[11.5px] text-muted-foreground">
+                        <span className="font-medium text-foreground">CoinDayTime</span>
+                        <span aria-hidden="true">·</span>
+                        <span>cited analysis</span>
+                      </div>
+                      {parts.map((part, index) => {
+                        if (part.type === "text") {
+                          return (
+                            <p key={index} className="max-w-3xl whitespace-pre-wrap text-[14px] text-foreground/85 leading-7">
+                              {part.text}
+                            </p>
+                          );
+                        }
+                        const tool = toolPart(part);
+                        if (!tool) return null;
+                        if (tool.state !== "output-available" || !tool.output) {
+                          return (
+                            <div key={index} className="rounded-xl bg-card p-3 ring-1 ring-border/70">
+                              <ShinyText text={`Running ${toolName(tool)}…`} speed={2} className="text-[12px]" />
+                            </div>
+                          );
+                        }
+                        return (
+                          <AnimatedContent key={index}>
+                            <Artifact output={tool.output as ArtifactOutput} />
+                          </AnimatedContent>
+                        );
+                      })}
+                      <ToolTrace parts={tools} />
+                    </div>
+                  </AnimatedItem>
+                );
+              })}
+            </AnimatedList>
+
+            {busy ? (
+              <div className="mt-6 flex items-center gap-3">
+                <AgentAvatar />
+                <div className="flex items-center gap-2 rounded-2xl bg-foreground/[0.035] px-3.5 py-2.5 text-[12px] text-muted-foreground">
+                  <ShinyText text="Reading candles…" speed={2} />
+                  <span>every number will carry its citation</span>
+                </div>
+              </div>
             ) : null}
-          </section>
-        ) : null}
 
-        <AnimatedList className="space-y-4">
-        {messages.map((message) => {
-          const parts = message.parts ?? [];
-          const tools = parts.map(toolPart).filter((part): part is ToolPart => part !== null);
-          return (
-            <AnimatedItem key={message.id} className="space-y-2">
-              {message.role === "user" ? (
-                <div className="ms-auto max-w-[85%] rounded-xl bg-foreground px-3.5 py-2.5 text-[13px] text-background">
-                  {parts.map((part, index) => (part.type === "text" ? <p key={index}>{part.text}</p> : null))}
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {parts.map((part, index) => {
-                    if (part.type === "text") {
-                      return (
-                        <p key={index} className="max-w-3xl whitespace-pre-wrap text-[13.5px] leading-6">
-                          {part.text}
-                        </p>
-                      );
-                    }
-                    const tool = toolPart(part);
-                    if (!tool) return null;
-                    if (tool.state !== "output-available" || !tool.output) {
-                      return (
-                        <div key={index} className="rounded-xl bg-card p-3 ring-1 ring-border/70">
-                          <ShinyText text={`Running ${toolName(tool)}…`} speed={2} className="text-[12px]" />
-                        </div>
-                      );
-                    }
-                    return (
-                      <AnimatedContent key={index}>
-                        <Artifact output={tool.output as ArtifactOutput} />
-                      </AnimatedContent>
-                    );
-                  })}
-                  <ToolTrace parts={tools} />
-                </div>
-              )}
-            </AnimatedItem>
-          );
-        })}
-        </AnimatedList>
-
-        {busy ? (
-          <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
-            <ShinyText text="Analyzing candles…" speed={2} />
-            <span>the card will carry every number</span>
+            {error ? (
+              <div className="mt-6 rounded-xl bg-card p-3 text-[12.5px] text-tone-red-fg ring-1 ring-border/70">
+                {error.message}
+              </div>
+            ) : null}
+            <div ref={bottomRef} />
           </div>
-        ) : null}
-
-        {error ? (
-          <div className="rounded-xl bg-card p-3 text-[12.5px] text-tone-red-fg ring-1 ring-border/70">
-            {error.message}
-          </div>
-        ) : null}
-        <div ref={bottomRef} />
+        )}
       </div>
 
-      <form
-        className="sticky bottom-0 flex items-end gap-2 rounded-xl bg-card p-2 ring-1 ring-border/70"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void send(input);
-        }}
-      >
-        <textarea
-          value={input}
-          onChange={(event) => setInput(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey) {
-              event.preventDefault();
-              void send(input);
-            }
-          }}
-          rows={2}
-          placeholder={apiKey ? "Ask about a token, a window, or a rule…" : "Connecting demo wallet…"}
-          disabled={!apiKey}
-          className="min-h-11 flex-1 resize-none bg-transparent px-2 py-1.5 text-[13.5px] outline-none placeholder:text-muted-foreground disabled:opacity-50"
-        />
-        <button type="submit" className={primaryButton} disabled={!apiKey || busy || !input.trim()}>
-          <ArrowUp className="size-4" />
-          Send
-        </button>
-      </form>
-      <p className="text-center text-[11px] text-muted-foreground">
-        Simulated on spot candles. Funding is ignored. Past performance is not predictive.
-      </p>
+      <div className="shrink-0 border-border/60 border-t bg-background/90 px-4 py-3 backdrop-blur sm:px-6">
+        <div className="mx-auto w-full max-w-3xl">
+          {empty ? (
+            <>
+              <div className="mb-2 flex flex-wrap justify-center gap-1.5">
+                {EXAMPLES.slice(0, 2).map((example) => (
+                  <Suggestion key={example} onClick={() => void send(example)} disabled={!apiKey || busy}>
+                    {example}
+                  </Suggestion>
+                ))}
+              </div>
+              <Composer
+                value={input}
+                onChange={setInput}
+                onSend={() => void send(input)}
+                disabled={!apiKey}
+                busy={busy}
+                placeholder={apiKey ? "Ask about a token, a window, or a rule…" : "Connecting demo wallet…"}
+              />
+              <div className="mt-2 flex flex-wrap justify-center gap-1.5">
+                {EXAMPLES.slice(2).map((example) => (
+                  <Suggestion key={example} onClick={() => void send(example)} disabled={!apiKey || busy}>
+                    {example}
+                  </Suggestion>
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="mb-2 flex gap-1.5 overflow-x-auto scrollbar-none">
+                {EXAMPLES.slice(0, 3).map((example) => (
+                  <Suggestion key={example} onClick={() => void send(example)} disabled={!apiKey || busy}>
+                    {example}
+                  </Suggestion>
+                ))}
+              </div>
+              <Composer
+                value={input}
+                onChange={setInput}
+                onSend={() => void send(input)}
+                disabled={!apiKey}
+                busy={busy}
+                placeholder={apiKey ? "Ask a follow-up…" : "Connecting demo wallet…"}
+              />
+            </>
+          )}
+          <p className="mt-2 text-center text-[10.5px] text-muted-foreground">
+            Simulated on spot candles. Funding is ignored. Past performance is not predictive.
+          </p>
+          {setupError ? <p className="mt-2 text-center text-[11px] text-tone-red-fg">{setupError}</p> : null}
+        </div>
+      </div>
     </div>
   );
 }

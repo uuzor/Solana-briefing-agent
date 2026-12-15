@@ -31,7 +31,11 @@ function useCrumbs() {
   const pathname = usePathname();
   const page = PAGES.find((p) => pathname === p.url || pathname.startsWith(`${p.url}/`));
   const rest = page ? pathname.slice(page.url.length).split("/").filter(Boolean) : [];
-  return { page, sub: rest[0] ? rest[0][0].toUpperCase() + rest[0].slice(1) : null };
+  return {
+    page,
+    atRoot: page?.url === "/",
+    sub: rest[0] ? rest[0][0].toUpperCase() + rest[0].slice(1) : null,
+  };
 }
 
 const NEW = [
@@ -110,7 +114,7 @@ function Notifications() {
 /** Top bar (Task Board shell): breadcrumb, who's here, notifications and the primary action. */
 export function TopBar() {
   const { setNavOpen } = useShell();
-  const { page, sub } = useCrumbs();
+  const { page, atRoot, sub } = useCrumbs();
 
   return (
     <header className="flex h-16 shrink-0 items-center gap-3 px-4 sm:px-4.5 lg:h-18">
@@ -127,7 +131,7 @@ export function TopBar() {
         <ol className="flex items-center gap-1.5 text-[13px]">
           <li className="hidden sm:block">
             <Link
-              href="/dashboard/default"
+              href="/"
               className={cn(
                 "rounded-sm text-muted-foreground transition-colors duration-150 hover:text-foreground",
                 focusRing,
@@ -136,7 +140,7 @@ export function TopBar() {
               CoinDayTime
             </Link>
           </li>
-          {page ? (
+          {page && !atRoot ? (
             <>
               <li aria-hidden="true" className="hidden text-muted-foreground sm:block">
                 /
